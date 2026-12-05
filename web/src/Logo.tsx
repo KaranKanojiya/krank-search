@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-/** KRank mark: a ranked list (bars getting shorter) with a magnifier: search, measured by rank. */
+/** KRank mark: a magnifier with a query linked to its nearest products inside: search by nearest neighbours. */
 export default function Logo({ size = 36, title = "KRank Search" }: { size?: number; title?: string }) {
   const gradient = `kr-${useId().replace(/:/g, "")}`;
   return (
@@ -12,11 +12,13 @@ export default function Logo({ size = 36, title = "KRank Search" }: { size?: num
         </linearGradient>
       </defs>
       <rect width="64" height="64" rx="15" fill={`url(#${gradient})`} />
-      <rect x="13" y="16" width="30" height="6" rx="3" fill="#fff" />
-      <rect x="13" y="29" width="22" height="6" rx="3" fill="#fff" opacity="0.85" />
-      <rect x="13" y="42" width="14" height="6" rx="3" fill="#fff" opacity="0.7" />
-      <circle cx="43" cy="40" r="7" fill="none" stroke="#fff" strokeWidth="4" />
-      <path d="M48 45 L53 50" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="28" cy="28" r="15" fill="none" stroke="#fff" strokeWidth="4.5" />
+      <path d="M39 39 L50 50" stroke="#fff" strokeWidth="6" strokeLinecap="round" />
+      <path d="M28 28 L21 22 M28 28 L35 23 M28 28 L24 35" stroke="#fff" strokeWidth="1.6" opacity="0.9" />
+      <circle cx="28" cy="28" r="3.2" fill="#fff" />
+      <circle cx="21" cy="22" r="2.2" fill="#fff" />
+      <circle cx="35" cy="23" r="2.2" fill="#fff" />
+      <circle cx="24" cy="35" r="2.2" fill="#fff" />
     </svg>
   );
 }
