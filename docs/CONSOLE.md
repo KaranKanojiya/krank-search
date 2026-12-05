@@ -60,7 +60,7 @@ The six chips under the search box are **labelled test queries**: people have ju
 
 The badges show the query's **NDCG@10**, computed by the API with the same formula as the evaluation, and how many exact matches made the top 10.
 
-The screenshot above shows what fine-tuning fixed. For `phone 11pro max`, the off-the-shelf reranker (**Hybrid + rerank**) puts phone **cases** (C) first, because their titles repeat the query words: NDCG@10 drops from 0.65 (hybrid) to 0.17. The fine-tuned reranker puts three iPhone 11 Pro Max (E) at ranks 1-3: **0.926**. Switch the method to see both.
+The screenshot above shows what fine-tuning fixed. For `phone 11pro max`, the off-the-shelf reranker (**Hybrid + rerank**) puts phone **cases** (C) first, because their titles repeat the query words: NDCG@10 drops from 0.67 (hybrid) to 0.48. The fine-tuned reranker puts three iPhone 11 Pro Max (E) at ranks 1-3: **0.926**. Switch the method to see both.
 
 ## Filtering by brand and colour
 

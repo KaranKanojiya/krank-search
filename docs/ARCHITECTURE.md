@@ -89,7 +89,7 @@ Depth was swept on dev: 10 → 0.5132, 20 → 0.5119, 50 → 0.5092, 100 → 0.5
 
 ## Fine-tuned reranker
 
-The base model was trained on web search (MS MARCO). It rewards a product whose title repeats the query, so for `phone 11pro max` it ranked phone cases above phones (live NDCG@10 0.65 → 0.17). `finetune.py` (`make train-rerank`) teaches it shoppers' labels:
+The base model was trained on web search (MS MARCO). It rewards a product whose title repeats the query, so for `phone 11pro max` it ranked phone cases above phones (live NDCG@10 0.67 → 0.48). `finetune.py` (`make train-rerank`) teaches it shoppers' labels:
 
 - **Data**: 60,129 labelled (query, product) pairs from the 3,000 **train** queries only, with the same product text as reranking (`rerank_text`). Dev chooses settings; test reports.
 - **Target**: soft labels equal to the metric's gains (E 1.0, S 0.1, C 0.01, I 0), with binary cross-entropy on the model's single logit. Start: `cross-encoder/ms-marco-MiniLM-L6-v2` (the PyTorch weights of the base model).
@@ -98,7 +98,7 @@ The base model was trained on web search (MS MARCO). It rewards a product whose 
 
 Dev depth sweep: 10 → **0.5171**, 20 → 0.5141, 50 → 0.4905, 100 → 0.4787 (base at depth 10: 0.5132). Depth 10 is kept. Deeper gets **worse**: training only saw labelled products, never the unlabelled ones from deep in the list, so the model was not taught to push those down. Adding unlabelled hard negatives is the next step.
 
-On test it is the best method: NDCG@10 **0.5062** (base rerank 0.5005), MRR@10 0.6618, winning or tying on every query type. On `phone 11pro max` it puts three iPhone 11 Pro Max at ranks 1-3 (live NDCG@10 about 0.92).
+On test it is the best method: NDCG@10 **0.5062** (base rerank 0.5005), MRR@10 0.6618, winning or tying on every query type. On `phone 11pro max` it puts three iPhone 11 Pro Max at ranks 1-3 (live NDCG@10 0.93).
 
 ## Query understanding (phase 3): a negative result
 
