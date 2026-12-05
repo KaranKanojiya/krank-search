@@ -13,10 +13,9 @@ flowchart LR
     subgraph java["Search API: Java 21, Spring Boot 3.5"]
         api["SearchController<br/>validation, labels, NDCG"] --> svc["SearchService<br/>QueryBuilder, rerank"]
     end
-    svc -->|"embed query, rerank pairs"| models["Model server: Python<br/>bge-small-en-v1.5<br/>ms-marco-MiniLM-L-6-v2"]
+    svc -->|"embed query, rerank pairs"| models["Model server: krank serve<br/>bge-small-en-v1.5<br/>ms-marco-MiniLM-L-6-v2"]
     svc -->|"hybrid query + search pipeline"| os[("OpenSearch 3.10<br/>BM25 + HNSW<br/>85,369 products")]
     cli["krank CLI: Python<br/>subset, index, eval, tune, gate"] --> os
-    cli --> models
     cli --> evals[("evals/<br/>results, baseline")]
     ci["GitHub Actions"] -->|"make gate"| evals
 ```
