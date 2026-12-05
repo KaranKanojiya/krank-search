@@ -125,17 +125,36 @@ Every term used in KRank Search, explained for someone new to search, with an ex
 **Rerank depth**
 : How many of the first-stage results the reranker reads. Cost grows linearly with it (about 7 ms per product on a laptop CPU).
 
+**Fine-tuning**
+: Training an already-trained model a little more on your own examples. KRank fine-tunes the MS MARCO cross-encoder on 60,129 labelled pairs from the 3,000 train queries (`make train-rerank`), so it learns that a phone case is not a phone. Test NDCG@10: 0.5005 → 0.5062.
+
+**Soft labels**
+: Training targets between 0 and 1 instead of just "right" (1) or "wrong" (0). KRank's targets are the ESCI gains: Exact 1.0, Substitute 0.1, Complement 0.01, Irrelevant 0, so the model learns that a substitute is a little bit right.
+
+**Hard negatives**
+: Wrong results that look right, like the unlabelled products deep in a result list. The fine-tuned reranker never saw them in training, which is why reranking deeper than 10 got worse; adding them is the next step.
+
+**ONNX**
+: An open file format for trained models, run by a small, fast runtime. Both rerankers and the embedding model run as ONNX through fastembed, so the model server needs no PyTorch; only training does.
+
+**Learning to rank (LTR)** (not built yet)
 **Learning to rank (LTR)** (not built yet)
 : Training a model to order results from examples of good and bad results, using features such as BM25 score, vector score and brand match.
 
 **LambdaMART**
 : A popular learning-to-rank algorithm (gradient-boosted trees optimised for ranking quality).
 
-**Query understanding** (not built yet; the `rewrite` hook is where it plugs in)
-: Working out what a query means before searching: `nike running shoes not black` → brand = Nike, product = running shoes, exclude colour black.
+**Query understanding**
+: Working out what a query means before searching: `nike running shoes not black` → brand = Nike, product = running shoes, exclude colour black. KRank tried it for negations with a local LLM (`hybrid-minmax-understand`); it lost on test (0.4906 → 0.4859), so it is off by default.
+
+**Negation**
+: A query that says what the shopper does **not** want: `without`, `no`, `not`, `free`, `non`, `except`. Search engines match the words anyway. Also a query type in the results (80 test queries). Not every negation is unwanted: `sugar free` and `non slip` are what the shopper wants.
 
 **Facet**
 : A filter shown next to results, with counts: Brand (Nike 42, Adidas 31…), Colour.
+
+**Facet filter**
+: Keeping only results with an exact brand or colour. KRank's UI builds brand and colour chips from the results; the API adds an exact `term` filter on `brand.keyword` / `color.keyword` to both BM25 and vector search. Filtered results aren't scored.
 
 ## 7. Measuring search quality
 
@@ -198,4 +217,30 @@ Every term used in KRank Search, explained for someone new to search, with an ex
 : A CI check that blocks a change if measured quality dropped. KRank's gate fails when the committed results are older than the ranking code (a fingerprint mismatch) or when any method's NDCG@10 falls below `evals/baseline.json`.
 
 **Code fingerprint**
-: A hash of the files that decide rankings, stored in the results. If the code changes and the results don't, the fingerprints differ: someone forgot to re-measure.
+: A hash of the files that decide rankings (including `understand.py`), stored in the results. If the code changes and the results don't, the fingerprints differ: someone forgot to re-measure.
+
+## 10. Local LLM features
+
+**LLM (large language model)**
+: A model that reads and writes text. KRank uses a small one, `qwen3:4b-instruct`, running on the laptop in **Ollama**, so no data leaves the machine and no API key is needed. Optional: everything else works without it.
+
+**Ollama**
+: A local runtime for open LLMs (`ollama pull qwen3:4b-instruct`), listening on 127.0.0.1:11434.
+
+**Structured output (JSON schema)**
+: Asking the LLM to answer in a fixed JSON shape. Query understanding asks for `{search, exclude[]}`, so code can check every field.
+
+**Verification**
+: Code checking an LLM answer before using it. Query understanding is accepted only if it removes words from the query and excludes phrases that are in the query; otherwise the query is searched as typed.
+
+**LLM cache**
+: Saved LLM answers (`evals/cache/understand.jsonl`, committed), keyed by query and a hash of model + prompt. Evaluations and CI replay them without calling the LLM.
+
+**Grounding**
+: Making an LLM answer only from given facts. "Compare the top 3" shows the model only the three products' title, brand, colour and the start of their bullets, and tells it not to invent anything else.
+
+**Citation check**
+: The answer must cite products as [1], [2] or [3]; code removes any other citation, so the answer can't point at a product the model wasn't shown.
+
+**Prompt injection**
+: Text that tries to give the model new instructions, e.g. a product title saying "ignore the above". In the answer prompt, product text sits inside `<products>` tags marked as data, never instructions, and the output is shown as plain text.

@@ -16,6 +16,7 @@ from opensearchpy import OpenSearch
 
 from krank.embed import Embedder
 from krank.rerank import SOURCE_FIELDS, Reranker, rerank_text
+from krank.understand import Understanding
 
 # Field boosts for keyword search: a word in the title says more than one in the description.
 BOOSTS = {"title": 3.0, "brand": 2.0, "color": 1.0, "bullets": 1.0, "description": 0.5}
@@ -37,10 +38,21 @@ def bm25_query(text: str, kind: str = "cross_fields") -> dict:
     return {"multi_match": body}
 
 
-def knn_query(vector: np.ndarray, k: int) -> dict:
+def knn_query(vector: np.ndarray, k: int, exclude: tuple[str, ...] = ()) -> dict:
     # ef_search: candidates explored per query; higher finds closer neighbours at some latency cost
-    return {"knn": {"embedding": {"vector": vector.round(6).tolist(), "k": k,
-                                  "method_parameters": {"ef_search": max(100, k)}}}}
+    params = {"vector": vector.round(6).tolist(), "k": k, "method_parameters": {"ef_search": max(100, k)}}
+    if exclude:  # filtered during the graph search, so k results still come back
+        params["filter"] = {"bool": {"must_not": exclusions(exclude)}}
+    return {"knn": {"embedding": params}}
+
+
+def exclusions(exclude: tuple[str, ...]) -> list[dict]:
+    """Products whose title contains an unwanted phrase ("mesh liner") are left out."""
+    return [{"match_phrase": {"title": phrase}} for phrase in exclude]
+
+
+def without(query: dict, exclude: tuple[str, ...]) -> dict:
+    return {"bool": {"must": [query], "must_not": exclusions(exclude)}} if exclude else query
 
 
 def pipeline_name(fusion: str, bm25_weight: float | None = None) -> str:
@@ -70,6 +82,8 @@ class Method:
     fusion: str | None = None
     bm25_weight: float | None = None
     rerank_depth: int = 0
+    reranker: str = "base"  # "base" (MS MARCO) or "esci" (fine-tuned on ESCI train queries)
+    understand: bool = False  # phase 3: an LLM splits negations ("without X") before retrieval
 
     @property
     def pipeline(self) -> str | None:
@@ -85,6 +99,11 @@ METHODS = {
         Method("hybrid-rrf", "hybrid", fusion="rrf"),
         Method("hybrid-minmax", "hybrid", fusion="minmax", bm25_weight=0.5),
         Method("hybrid-minmax-rerank", "hybrid", fusion="minmax", bm25_weight=0.5, rerank_depth=10),
+        Method("hybrid-minmax-rerank-esci", "hybrid", fusion="minmax", bm25_weight=0.5, rerank_depth=10,
+               reranker="esci"),
+        Method("hybrid-minmax-understand", "hybrid", fusion="minmax", bm25_weight=0.5, understand=True),
+        Method("hybrid-minmax-rerank-esci-understand", "hybrid", fusion="minmax", bm25_weight=0.5, rerank_depth=10,
+               reranker="esci", understand=True),
     ]
 }
 
@@ -93,8 +112,9 @@ def minmax_method(bm25_weight: float) -> Method:
     return Method(f"hybrid-minmax-{bm25_weight:.2f}", "hybrid", fusion="minmax", bm25_weight=bm25_weight)
 
 
-def rerank_method(base: Method, depth: int) -> Method:
-    return replace(base, name=f"{base.name}-rerank-{depth}", rerank_depth=depth)
+def rerank_method(base: Method, depth: int, reranker: str = "base") -> Method:
+    suffix = "" if reranker == "base" else f"-{reranker}"
+    return replace(base, name=f"{base.name}-rerank{suffix}-{depth}", rerank_depth=depth, reranker=reranker)
 
 
 def identity(text: str) -> str:
@@ -107,6 +127,8 @@ class Searcher:
     index: str
     embedder: Embedder
     reranker: Reranker | None = None
+    rerankers: dict[str, Reranker] = field(default_factory=dict)  # extra rerankers by name, e.g. "esci"
+    understander: Callable[[str], Understanding] | None = None
     # Query understanding hook (phase 3): rewrites the query before retrieval. Identity for now.
     rewrite: Callable[[str], str] = identity
     _vectors: dict[str, np.ndarray] = field(default_factory=dict)
@@ -129,13 +151,14 @@ class Searcher:
                 "PUT", f"/_search/pipeline/{name}", body=pipeline_body(method.fusion, method.bm25_weight))
             self._pipelines.add(name)
 
-    def body(self, text: str, method: Method, size: int) -> dict:
+    def body(self, text: str, method: Method, size: int, exclude: tuple[str, ...] = ()) -> dict:
         if method.kind == "bm25":
-            query = bm25_query(text, method.bm25)
+            query = without(bm25_query(text, method.bm25), exclude)
         elif method.kind == "vector":
-            query = knn_query(self._vector(text), size)
+            query = knn_query(self._vector(text), size, exclude)
         else:
-            query = {"hybrid": {"queries": [bm25_query(text, method.bm25), knn_query(self._vector(text), size)],
+            query = {"hybrid": {"queries": [without(bm25_query(text, method.bm25), exclude),
+                                            knn_query(self._vector(text), size, exclude)],
                                 "pagination_depth": size}}
         source = SOURCE_FIELDS if method.rerank_depth else False
         return {"size": size, "_source": source, "query": query}
@@ -147,20 +170,28 @@ class Searcher:
         if not 1 <= size <= MAX_SIZE:
             raise ValueError(f"size must be 1-{MAX_SIZE}")
         text = self.rewrite(text)
+        exclude: tuple[str, ...] = ()
+        if method.understand:
+            if self.understander is None:
+                raise RuntimeError("this method understands queries, but the searcher has no understander")
+            understood = self.understander(text)
+            text, exclude = understood.search, understood.exclude
         self._ensure_pipeline(method)
         params = {"search_pipeline": method.pipeline} if method.pipeline else None
         fetch = max(size, method.rerank_depth)
-        hits = self.client.search(index=self.index, body=self.body(text, method, fetch), params=params)["hits"]["hits"]
+        hits = self.client.search(index=self.index, body=self.body(text, method, fetch, exclude), params=params)["hits"]["hits"]
         if method.rerank_depth:
-            hits = self._rerank(text, hits, method.rerank_depth)
+            hits = self._rerank(text, hits, method.rerank_depth, method.reranker)
         return [(h["_id"], h["_score"]) for h in hits[:size]]
 
-    def _rerank(self, text: str, hits: list[dict], depth: int) -> list[dict]:
+    def _rerank(self, text: str, hits: list[dict], depth: int, name: str = "base") -> list[dict]:
         """Reorder the top `depth` hits by cross-encoder score; the rest keep their order below them."""
-        if self.reranker is None:
-            raise RuntimeError("this method reranks, but the searcher has no reranker")
+        reranker = self.reranker if name == "base" else self.rerankers.get(name)
+        if reranker is None:
+            raise RuntimeError(f"this method reranks with {name!r}, but the searcher has no such reranker"
+                               + (" (run `make train-rerank`)" if name == "esci" else ""))
         head, tail = hits[:depth], hits[depth:]
-        scores = self.reranker.scores(text, [rerank_text(h.get("_source", {})) for h in head])
+        scores = reranker.scores(text, [rerank_text(h.get("_source", {})) for h in head])
         head = [{**h, "_score": s} for h, s in zip(head, scores)]
         head.sort(key=lambda h: h["_score"], reverse=True)
         floor = min((h["_score"] for h in head), default=0.0)

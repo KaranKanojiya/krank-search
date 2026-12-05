@@ -1,0 +1,114 @@
+{
+  "split": "dev",
+  "queries": 500,
+  "created": "2026-12-05 13:13 UTC",
+  "code_fingerprint": "6e8690b8a30f1eb5",
+  "embedding_ms_per_query_batched": 5.51,
+  "methods": {
+    "hybrid-minmax": {
+      "ndcg@10": 0.4993,
+      "mrr@10": 0.6475,
+      "recall@100": 0.7937,
+      "judged@10": 0.5746,
+      "p50_ms": 9.4,
+      "p95_ms": 15.6,
+      "ndcg@10_by_tag": {
+        "has a number": 0.4499,
+        "long (6+ words)": 0.472,
+        "medium (3-5 words)": 0.5306,
+        "names a brand": 0.6245,
+        "negation": 0.3819,
+        "short (1-2 words)": 0.4264
+      }
+    },
+    "hybrid-minmax-rerank-10": {
+      "ndcg@10": 0.5132,
+      "mrr@10": 0.6826,
+      "recall@100": 0.7937,
+      "judged@10": 0.5746,
+      "p50_ms": 81.0,
+      "p95_ms": 105.5,
+      "ndcg@10_by_tag": {
+        "has a number": 0.4806,
+        "long (6+ words)": 0.4987,
+        "medium (3-5 words)": 0.5398,
+        "names a brand": 0.6205,
+        "negation": 0.3901,
+        "short (1-2 words)": 0.4438
+      }
+    },
+    "hybrid-minmax-rerank-esci-10": {
+      "ndcg@10": 0.5171,
+      "mrr@10": 0.6823,
+      "recall@100": 0.7937,
+      "judged@10": 0.5746,
+      "p50_ms": 82.7,
+      "p95_ms": 106.3,
+      "ndcg@10_by_tag": {
+        "has a number": 0.5033,
+        "long (6+ words)": 0.5094,
+        "medium (3-5 words)": 0.5441,
+        "names a brand": 0.6266,
+        "negation": 0.4023,
+        "short (1-2 words)": 0.4408
+      }
+    },
+    "hybrid-minmax-rerank-esci-20": {
+      "ndcg@10": 0.5141,
+      "mrr@10": 0.6714,
+      "recall@100": 0.7937,
+      "judged@10": 0.5604,
+      "p50_ms": 159.2,
+      "p95_ms": 209.5,
+      "ndcg@10_by_tag": {
+        "has a number": 0.5289,
+        "long (6+ words)": 0.5192,
+        "medium (3-5 words)": 0.5384,
+        "names a brand": 0.6143,
+        "negation": 0.4276,
+        "short (1-2 words)": 0.4356
+      }
+    },
+    "hybrid-minmax-rerank-esci-50": {
+      "ndcg@10": 0.4905,
+      "mrr@10": 0.6533,
+      "recall@100": 0.7937,
+      "judged@10": 0.5178,
+      "p50_ms": 397.7,
+      "p95_ms": 523.5,
+      "ndcg@10_by_tag": {
+        "has a number": 0.5044,
+        "long (6+ words)": 0.4934,
+        "medium (3-5 words)": 0.5133,
+        "names a brand": 0.6083,
+        "negation": 0.4216,
+        "short (1-2 words)": 0.4182
+      }
+    },
+    "hybrid-minmax-rerank-esci-100": {
+      "ndcg@10": 0.4787,
+      "mrr@10": 0.6502,
+      "recall@100": 0.7937,
+      "judged@10": 0.492,
+      "p50_ms": 827.7,
+      "p95_ms": 1079.5,
+      "ndcg@10_by_tag": {
+        "has a number": 0.4735,
+        "long (6+ words)": 0.4681,
+        "medium (3-5 words)": 0.4983,
+        "names a brand": 0.601,
+        "negation": 0.425,
+        "short (1-2 words)": 0.4278
+      }
+    }
+  },
+  "tag_counts": {
+    "has a number": 99,
+    "long (6+ words)": 86,
+    "medium (3-5 words)": 312,
+    "names a brand": 74,
+    "negation": 47,
+    "short (1-2 words)": 102
+  },
+  "examples": {}
+}

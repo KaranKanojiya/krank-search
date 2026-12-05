@@ -1,0 +1,82 @@
+{
+  "split": "dev",
+  "queries": 500,
+  "created": "2026-12-05 13:30 UTC",
+  "code_fingerprint": "d0205dc23d02a068",
+  "embedding_ms_per_query_batched": 6.23,
+  "methods": {
+    "hybrid-minmax": {
+      "ndcg@10": 0.4993,
+      "mrr@10": 0.6475,
+      "recall@100": 0.7937,
+      "judged@10": 0.5746,
+      "p50_ms": 9.4,
+      "p95_ms": 13.0,
+      "ndcg@10_by_tag": {
+        "has a number": 0.4499,
+        "long (6+ words)": 0.472,
+        "medium (3-5 words)": 0.5306,
+        "names a brand": 0.6245,
+        "negation": 0.3819,
+        "short (1-2 words)": 0.4264
+      }
+    },
+    "hybrid-minmax-understand": {
+      "ndcg@10": 0.495,
+      "mrr@10": 0.6438,
+      "recall@100": 0.7804,
+      "judged@10": 0.563,
+      "p50_ms": 10.0,
+      "p95_ms": 805.0,
+      "ndcg@10_by_tag": {
+        "has a number": 0.4538,
+        "long (6+ words)": 0.4584,
+        "medium (3-5 words)": 0.5275,
+        "names a brand": 0.6263,
+        "negation": 0.3361,
+        "short (1-2 words)": 0.4264
+      }
+    },
+    "hybrid-minmax-rerank-esci": {
+      "ndcg@10": 0.5171,
+      "mrr@10": 0.6823,
+      "recall@100": 0.7937,
+      "judged@10": 0.5746,
+      "p50_ms": 87.9,
+      "p95_ms": 118.9,
+      "ndcg@10_by_tag": {
+        "has a number": 0.5033,
+        "long (6+ words)": 0.5094,
+        "medium (3-5 words)": 0.5441,
+        "names a brand": 0.6266,
+        "negation": 0.4023,
+        "short (1-2 words)": 0.4408
+      }
+    },
+    "hybrid-minmax-rerank-esci-understand": {
+      "ndcg@10": 0.512,
+      "mrr@10": 0.6772,
+      "recall@100": 0.7804,
+      "judged@10": 0.563,
+      "p50_ms": 86.4,
+      "p95_ms": 113.3,
+      "ndcg@10_by_tag": {
+        "has a number": 0.5051,
+        "long (6+ words)": 0.4939,
+        "medium (3-5 words)": 0.5403,
+        "names a brand": 0.6288,
+        "negation": 0.3488,
+        "short (1-2 words)": 0.4408
+      }
+    }
+  },
+  "tag_counts": {
+    "has a number": 99,
+    "long (6+ words)": 86,
+    "medium (3-5 words)": 312,
+    "names a brand": 74,
+    "negation": 47,
+    "short (1-2 words)": 102
+  },
+  "examples": {}
+}

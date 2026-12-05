@@ -21,9 +21,25 @@ try {
   await page.goto(`${BASE}/`, { waitUntil: "networkidle0" });
   await shot("search-start");
 
-  await page.goto(`${BASE}/?tab=search&q=${encodeURIComponent("phone 11pro max")}&method=hybrid-minmax-rerank`, { waitUntil: "networkidle0" });
+  await page.goto(`${BASE}/?tab=search&q=${encodeURIComponent("phone 11pro max")}&method=hybrid-minmax-rerank-esci`, { waitUntil: "networkidle0" });
   await page.waitForSelector(".hits", { timeout: WAIT });
   await shot("search-results");
+
+  // "Compare the top 3": needs Ollama with the LLM pulled.
+  await page.click(".card-head button");
+  await page.waitForSelector(".answer .answer-text, .answer .banner", { timeout: 120_000 });
+  await shot("search-answer");
+
+  await page.goto(`${BASE}/?tab=search&q=${encodeURIComponent("running shoes")}&method=hybrid-minmax-rerank-esci`, { waitUntil: "networkidle0" });
+  await page.waitForSelector(".facet-row", { timeout: WAIT });
+  await page.evaluate(() => [...document.querySelectorAll(".facet-row button")].find((b) => b.textContent === "Nike")?.click());
+  await page.waitForSelector(".facet-row button.active", { timeout: WAIT });
+  await page.waitForNetworkIdle();
+  await shot("search-filter");
+
+  await page.goto(`${BASE}/?tab=search&q=${encodeURIComponent("multitool without knife")}&method=hybrid-minmax-understand`, { waitUntil: "networkidle0" });
+  await page.waitForSelector(".hits", { timeout: 120_000 });
+  await shot("search-understand");
 
   await page.goto(`${BASE}/?tab=search&q=${encodeURIComponent("insulated water bottle for hiking")}&method=hybrid-minmax`, { waitUntil: "networkidle0" });
   await page.waitForSelector(".hits", { timeout: WAIT });

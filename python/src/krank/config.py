@@ -26,9 +26,13 @@ class Settings:
     opensearch_url: str = field(default_factory=_opensearch_url)
     index: str = field(default_factory=lambda: os.environ.get("KR_INDEX", "products"))
     embed_model: str = field(default_factory=lambda: os.environ.get("KR_EMBED_MODEL", "BAAI/bge-small-en-v1.5"))
+    llm_model: str = field(default_factory=lambda: os.environ.get("KR_LLM_MODEL", "qwen3:4b-instruct"))
+    # 1: never call the LLM; queries missing from the cache are searched unchanged (CI, fresh clones)
+    llm_offline: bool = field(default_factory=lambda: os.environ.get("KR_LLM_OFFLINE", "0") == "1")
     rerank_model: str = field(default_factory=lambda: os.environ.get("KR_RERANK_MODEL",
                                                                      "Xenova/ms-marco-MiniLM-L-6-v2"))
     data_dir: Path = REPO_ROOT / "data"
+    models_dir: Path = REPO_ROOT / "models"
     evals_dir: Path = REPO_ROOT / "evals"
 
     @property
@@ -38,6 +42,16 @@ class Settings:
     @property
     def subset_dir(self) -> Path:
         return self.data_dir / "subset"
+
+    @property
+    def understand_cache(self) -> Path:
+        """LLM query-understanding answers, committed so evaluations replay offline."""
+        return self.evals_dir / "cache" / "understand.jsonl"
+
+    @property
+    def esci_reranker_dir(self) -> Path:
+        """The cross-encoder fine-tuned on ESCI train queries (`make train-rerank`)."""
+        return self.models_dir / "reranker-esci"
 
 
 def settings() -> Settings:

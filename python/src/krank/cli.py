@@ -14,7 +14,10 @@ def _searcher(s):
     from krank.index import client
     from krank.rerank import Reranker
     from krank.search import Searcher
-    return Searcher(client(s), s.index, Embedder(s.embed_model), Reranker(s.rerank_model))
+    from krank.understand import Understander
+    extra = {"esci": Reranker(str(s.esci_reranker_dir))} if s.esci_reranker_dir.is_dir() else {}
+    return Searcher(client(s), s.index, Embedder(s.embed_model), Reranker(s.rerank_model), rerankers=extra,
+                    understander=Understander(s.understand_cache, s.llm_model, offline=s.llm_offline))
 
 
 def cmd_subset(args) -> None:
@@ -61,14 +64,29 @@ def cmd_tune(args) -> None:
         weights = [round(w / 10, 1) for w in range(1, 10)]
         methods = [METHODS["bm25"], METHODS["vector"], METHODS["hybrid-rrf"]] + [minmax_method(w) for w in weights]
         print(f"dev: fusion sweep over BM25 weight {weights}")
-    else:
+    elif args.what == "rerank":
         depths = [10, 20, 50, 100]
         methods = [METHODS["hybrid-minmax"]] + [rerank_method(METHODS["hybrid-minmax"], d) for d in depths]
         print(f"dev: rerank depth sweep {depths} with {s.rerank_model}")
+    elif args.what == "understand":
+        methods = [METHODS[n] for n in ["hybrid-minmax", "hybrid-minmax-understand", "hybrid-minmax-rerank-esci",
+                                        "hybrid-minmax-rerank-esci-understand"]]
+        print(f"dev: query understanding with {s.llm_model}")
+    else:
+        depths = [10, 20, 50, 100]
+        methods = [METHODS["hybrid-minmax"], rerank_method(METHODS["hybrid-minmax"], 10)] + [
+            rerank_method(METHODS["hybrid-minmax"], d, "esci") for d in depths]
+        print(f"dev: fine-tuned rerank depth sweep {depths} with {s.esci_reranker_dir}")
     results = evaluate.run(_searcher(s), s.subset_dir, "dev", methods)
     print(f"saved {evaluate.save(results, s.evals_dir, f'dev-{args.what}')}")
     stats_path = s.subset_dir / "stats.json"
     print(f"wrote {report.write(s.evals_dir, json.loads(stats_path.read_text()) if stats_path.exists() else None)}")
+
+
+def cmd_train_rerank(args) -> None:
+    from krank.finetune import train
+    s = settings()
+    print(json.dumps(train(s.subset_dir, s.esci_reranker_dir, epochs=args.epochs), indent=2))
 
 
 def cmd_gate(args) -> None:
@@ -82,7 +100,12 @@ def cmd_serve(args) -> None:
     from krank.rerank import Reranker
     from krank.serve import serve
     s = settings()
-    serve(Embedder(s.embed_model), Reranker(s.rerank_model), args.port)
+    from krank.understand import Understander
+    extra = {"esci": Reranker(str(s.esci_reranker_dir))} if s.esci_reranker_dir.is_dir() else {}
+    # Live answers go to a git-ignored cache; the committed eval cache is only read.
+    understander = Understander(s.data_dir / "cache" / "understand-live.jsonl", s.llm_model,
+                                offline=s.llm_offline, seed_paths=(s.understand_cache,))
+    serve(Embedder(s.embed_model), Reranker(s.rerank_model), args.port, rerankers=extra, understander=understander)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -104,8 +127,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--limit", type=int, default=None, help="only the first N queries (quick checks)")
     p.set_defaults(fn=cmd_eval)
     p = sub.add_parser("tune", help="sweep fusion weights or rerank depth on the dev set")
-    p.add_argument("what", nargs="?", choices=["fusion", "rerank"], default="fusion")
+    p.add_argument("what", nargs="?", choices=["fusion", "rerank", "rerank-esci", "understand"], default="fusion")
     p.set_defaults(fn=cmd_tune)
+    p = sub.add_parser("train-rerank", help="fine-tune the cross-encoder on train queries (needs .[train])")
+    p.add_argument("--epochs", type=int, default=2)
+    p.set_defaults(fn=cmd_train_rerank)
     p = sub.add_parser("gate", help="CI check: committed results are fresh and NDCG@10 has not regressed")
     p.add_argument("--update", action="store_true", help="accept the current test results as the new baseline")
     p.set_defaults(fn=cmd_gate)

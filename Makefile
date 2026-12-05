@@ -7,7 +7,7 @@ COMPOSE  := docker compose -f infra/docker-compose.yml
 ESCI_URL := https://media.githubusercontent.com/media/amazon-science/esci-data/main/shopping_queries_dataset
 RAW      := data/raw
 
-.PHONY: help setup test up down data subset index search eval tune tune-rerank gate serve api api-test web screenshots
+.PHONY: help setup test up down data subset index search eval tune tune-rerank train-rerank tune-understand gate serve api api-test web screenshots
 
 help:  ## show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-8s %s\n", $$1, $$2}'
@@ -51,6 +51,13 @@ tune:  ## sweep the hybrid fusion weight on the dev queries
 
 tune-rerank:  ## sweep the cross-encoder rerank depth on the dev queries
 	$(KR) tune rerank
+
+train-rerank:  ## fine-tune the cross-encoder on ESCI train labels into models/ (needs `pip install -e 'python[train]'`)
+	$(KR) train-rerank
+	$(KR) tune rerank-esci
+
+tune-understand:  ## measure LLM query understanding on the dev queries (needs Ollama; cached in evals/cache)
+	$(KR) tune understand
 
 gate:  ## CI eval gate: results fresh, NDCG@10 not regressed (UPDATE=1 accepts a new baseline)
 	$(KR) gate $(if $(UPDATE),--update,)

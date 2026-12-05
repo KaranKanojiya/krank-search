@@ -8,6 +8,8 @@ stage retrieves candidates cheaply and the cross-encoder reorders only the top f
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from krank.text import clean
 
 DEFAULT_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
@@ -29,7 +31,15 @@ class Reranker:
     def _load(self):
         if self._encoder is None:
             from fastembed.rerank.cross_encoder import TextCrossEncoder  # slow import, first use only
-            self._encoder = TextCrossEncoder(self.model)
+            path = Path(self.model)
+            if path.is_dir():  # a local fine-tuned model (model.onnx + tokenizer files)
+                from fastembed.common.model_description import ModelSource
+                name = f"local/{path.name}"
+                if name not in {m["model"] for m in TextCrossEncoder.list_supported_models()}:
+                    TextCrossEncoder.add_custom_model(name, sources=ModelSource(hf=name), model_file="model.onnx")
+                self._encoder = TextCrossEncoder(name, specific_model_path=str(path))
+            else:
+                self._encoder = TextCrossEncoder(self.model)
         return self._encoder
 
     def scores(self, query: str, texts: list[str]) -> list[float]:

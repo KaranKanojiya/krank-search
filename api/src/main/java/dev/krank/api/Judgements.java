@@ -26,8 +26,13 @@ public class Judgements {
     public record Judged(String split, Map<String, String> labels) {
     }
 
+    /** A labelled ESCI query: what the UI's "random query" button and suggestions offer. */
+    public record LabelledQuery(String query, String split, int judged) {
+    }
+
     private static final Logger log = LoggerFactory.getLogger(Judgements.class);
     private final Map<String, Judged> byQuery = new HashMap<>();
+    private final List<LabelledQuery> queries = new java.util.ArrayList<>();
 
     @Autowired
     public Judgements(KrankProperties props, ObjectMapper json) {
@@ -45,13 +50,42 @@ public class Judgements {
         }
         for (JsonNode row : read(json, queries)) {
             Map<String, String> labels = labelsById.getOrDefault(row.get("query_id").asText(), Map.of());
-            byQuery.put(normalise(row.get("query").asText()), new Judged(row.get("split").asText(), labels));
+            String text = row.get("query").asText();
+            if (byQuery.put(normalise(text), new Judged(row.get("split").asText(), labels)) == null) {
+                this.queries.add(new LabelledQuery(text, row.get("split").asText(), labels.size()));
+            }
         }
         log.info("loaded labels for {} queries", byQuery.size());
     }
 
     Judgements(Map<String, Judged> byQuery) {
         this.byQuery.putAll(byQuery);
+        byQuery.forEach((query, judged) -> queries.add(new LabelledQuery(query, judged.split(), judged.labels().size())));
+        queries.sort(java.util.Comparator.comparing(LabelledQuery::query));
+    }
+
+    /** A random labelled query, optionally from one split (train, dev or test). */
+    public Optional<LabelledQuery> random(String split, java.util.random.RandomGenerator rng) {
+        List<LabelledQuery> pool = split == null || split.isBlank() ? queries
+                : queries.stream().filter(q -> q.split().equals(split)).toList();
+        return pool.isEmpty() ? Optional.empty() : Optional.of(pool.get(rng.nextInt(pool.size())));
+    }
+
+    /** Labelled queries containing every typed word; those starting with the text come first. */
+    public List<LabelledQuery> suggest(String text, int limit) {
+        String typed = normalise(text == null ? "" : text).toLowerCase(java.util.Locale.ROOT);
+        if (typed.isEmpty()) {
+            return List.of();
+        }
+        List<String> words = List.of(typed.split(" "));
+        return queries.stream()
+                .filter(q -> {
+                    String n = normalise(q.query()).toLowerCase(java.util.Locale.ROOT);
+                    return words.stream().allMatch(n::contains);
+                })
+                .sorted(java.util.Comparator.comparing((LabelledQuery q) -> !normalise(q.query()).toLowerCase(java.util.Locale.ROOT).startsWith(typed))
+                        .thenComparing(q -> q.query().length()))
+                .limit(limit).toList();
     }
 
     public Optional<Judged> lookup(String query) {
@@ -59,11 +93,18 @@ public class Judgements {
     }
 
     public SearchResult annotate(SearchResult result) {
+        return annotate(result, true);
+    }
+
+    /** `score` false (e.g. a brand filter narrowed the list): label the hits but report no NDCG. */
+    public SearchResult annotate(SearchResult result, boolean score) {
         return lookup(result.query()).map(j -> {
             List<SearchResult.Hit> hits = result.hits().stream().map(h -> new SearchResult.Hit(h.rank(), h.productId(),
-                    h.score(), h.title(), h.brand(), h.color(), j.labels().getOrDefault(h.productId(), "unjudged"))).toList();
-            return new SearchResult(result.query(), result.method(), result.tookMs(), j.split(),
-                    ndcgAt10(hits.stream().map(SearchResult.Hit::label).toList(), j.labels().values()), hits);
+                    h.score(), h.title(), h.brand(), h.color(), j.labels().getOrDefault(h.productId(), "unjudged"),
+                    h.bullets())).toList();
+            Double ndcg = score ? ndcgAt10(hits.stream().map(SearchResult.Hit::label).toList(), j.labels().values()) : null;
+            return new SearchResult(result.query(), result.method(), result.tookMs(), j.split(), ndcg, hits,
+                    result.understood());
         }).orElse(result);
     }
 

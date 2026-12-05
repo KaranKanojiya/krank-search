@@ -25,7 +25,8 @@ def _texts(value, limit: int) -> list[str]:
     return value
 
 
-def handle(path: str, body: dict, embedder: Embedder, reranker: Reranker) -> dict:
+def handle(path: str, body: dict, embedder: Embedder, reranker: Reranker,
+           rerankers: dict[str, Reranker] | None = None, understander=None) -> dict:
     if path == "/embed":
         texts = _texts(body.get("texts"), MAX_QUERY_CHARS)
         return {"model": embedder.model, "vectors": embedder.queries(texts).round(6).tolist()}
@@ -33,11 +34,27 @@ def handle(path: str, body: dict, embedder: Embedder, reranker: Reranker) -> dic
         query = body.get("query")
         if not isinstance(query, str) or not 0 < len(query) <= MAX_QUERY_CHARS:
             raise ValueError(f"query must be 1-{MAX_QUERY_CHARS} characters")
-        return {"model": reranker.model, "scores": reranker.scores(query, _texts(body.get("texts"), MAX_TEXT_CHARS))}
+        available = {"base": reranker, **(rerankers or {})}
+        name = body.get("model", "base")
+        if name not in available:
+            raise ValueError(f"model must be one of {sorted(available)}")
+        chosen = available[name]
+        return {"model": chosen.model, "scores": chosen.scores(query, _texts(body.get("texts"), MAX_TEXT_CHARS))}
+    if path == "/understand":
+        query = body.get("query")
+        if not isinstance(query, str) or not 0 < len(query.strip()) <= MAX_QUERY_CHARS:
+            raise ValueError(f"query must be 1-{MAX_QUERY_CHARS} characters")
+        if understander is None:
+            raise LookupError(path)
+        understood = understander(query.strip())
+        return {"search": understood.search, "exclude": list(understood.exclude)}
     raise LookupError(path)
 
 
-def serve(embedder: Embedder, reranker: Reranker, port: int, log=print) -> None:
+def serve(embedder: Embedder, reranker: Reranker, port: int, log=print,
+          rerankers: dict[str, Reranker] | None = None, understander=None) -> None:
+    rerankers = rerankers or {}
+
     class Handler(BaseHTTPRequestHandler):
         def _send(self, status: int, payload: dict) -> None:
             data = json.dumps(payload).encode()
@@ -49,7 +66,8 @@ def serve(embedder: Embedder, reranker: Reranker, port: int, log=print) -> None:
 
         def do_GET(self):
             if self.path == "/health":
-                self._send(200, {"status": "ok", "embed_model": embedder.model, "rerank_model": reranker.model})
+                self._send(200, {"status": "ok", "embed_model": embedder.model, "rerank_model": reranker.model,
+                                 "rerankers": ["base", *sorted(rerankers)], "understand": understander is not None})
             else:
                 self._send(404, {"error": "not found"})
 
@@ -60,17 +78,22 @@ def serve(embedder: Embedder, reranker: Reranker, port: int, log=print) -> None:
             if not 0 < length <= MAX_BODY_BYTES:
                 return self._send(413, {"error": f"body must be 1-{MAX_BODY_BYTES} bytes"})
             try:
-                self._send(200, handle(self.path, json.loads(self.rfile.read(length)), embedder, reranker))
+                self._send(200, handle(self.path, json.loads(self.rfile.read(length)), embedder, reranker,
+                                                 rerankers, understander))
             except LookupError:
                 self._send(404, {"error": "not found"})
             except (ValueError, json.JSONDecodeError, AttributeError) as e:
                 self._send(400, {"error": str(e)})
+            except OSError as e:  # the LLM (Ollama) is down or timed out
+                self._send(502, {"error": f"LLM unavailable: {e}"})
 
         def log_message(self, fmt, *args):
             pass
 
     embedder.queries(["warm up"])
-    reranker.scores("warm up", ["warm up"])
+    for r in [reranker, *rerankers.values()]:
+        r.scores("warm up", ["warm up"])
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    log(f"model server on http://127.0.0.1:{port} (embed {embedder.model}, rerank {reranker.model})")
+    log(f"model server on http://127.0.0.1:{port} (embed {embedder.model}, rerank {reranker.model}"
+        + "".join(f", {n} {r.model}" for n, r in rerankers.items()) + ")")
     server.serve_forever()

@@ -18,12 +18,12 @@ public class SearchTools {
 
     @Tool(name = "search_products", description = "Search about 85,000 Amazon products (ESCI dataset) for a "
             + "shopping query. Returns ranked products with id, title, brand and colour. Uses hybrid "
-            + "BM25 + vector search with cross-encoder reranking.")
+            + "BM25 + vector search; a cross-encoder (fine-tuned on ESCI labels when trained) reranks the top 10.")
     public String searchProducts(
             @ToolParam(description = "What the shopper is looking for, e.g. 'running shoes for flat feet'") String query,
             @ToolParam(description = "How many results, 1-20", required = false) Integer size) {
         int n = size == null ? 5 : Math.max(1, Math.min(20, size));
-        SearchResult result = search.search(query, SearchMethod.HYBRID_RERANK, n);
+        SearchResult result = search.search(query, search.bestMethod(), n);
         if (result.hits().isEmpty()) {
             return "No products found for: " + result.query();
         }

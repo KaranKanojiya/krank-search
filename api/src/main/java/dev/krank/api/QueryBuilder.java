@@ -18,16 +18,60 @@ public final class QueryBuilder {
     }
 
     static Map<String, Object> knn(float[] vector, int k) {
-        return Map.of("knn", Map.of("embedding", Map.of(
-                "vector", vector, "k", k, "method_parameters", Map.of("ef_search", Math.max(100, k)))));
+        return knn(vector, k, Filters.NONE);
+    }
+
+    static Map<String, Object> knn(float[] vector, int k, Filters filters) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("vector", vector);
+        params.put("k", k);
+        params.put("method_parameters", Map.of("ef_search", Math.max(100, k)));
+        if (!filters.isEmpty()) { // applied during the graph search, so k results still come back
+            params.put("filter", Map.of("bool", clauses(filters)));
+        }
+        return Map.of("knn", Map.of("embedding", params));
+    }
+
+    /** BM25 query narrowed by the filters; unchanged when there are none, as in the evaluation. */
+    static Map<String, Object> bm25(String text, Filters filters) {
+        if (filters.isEmpty()) {
+            return bm25(text);
+        }
+        Map<String, Object> bool = new LinkedHashMap<>();
+        bool.put("must", List.of(bm25(text)));
+        bool.putAll(clauses(filters));
+        return Map.of("bool", bool);
+    }
+
+    private static Map<String, Object> clauses(Filters filters) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        List<Map<String, Object>> filter = new java.util.ArrayList<>();
+        if (filters.brand() != null) {
+            filter.add(Map.of("term", Map.of("brand.keyword", filters.brand())));
+        }
+        if (filters.color() != null) {
+            filter.add(Map.of("term", Map.of("color.keyword", filters.color())));
+        }
+        if (!filter.isEmpty()) {
+            out.put("filter", filter);
+        }
+        if (!filters.exclude().isEmpty()) {
+            out.put("must_not", filters.exclude().stream()
+                    .map(phrase -> Map.<String, Object>of("match_phrase", Map.of("title", phrase))).toList());
+        }
+        return out;
     }
 
     public static Map<String, Object> body(SearchMethod method, String text, float[] vector, int size) {
+        return body(method, text, vector, size, Filters.NONE);
+    }
+
+    public static Map<String, Object> body(SearchMethod method, String text, float[] vector, int size, Filters filters) {
         Map<String, Object> query = switch (method) {
-            case BM25 -> bm25(text);
-            case VECTOR -> knn(vector, size);
-            case HYBRID, HYBRID_RERANK -> Map.of("hybrid", Map.of(
-                    "queries", List.of(bm25(text), knn(vector, size)), "pagination_depth", size));
+            case BM25 -> bm25(text, filters);
+            case VECTOR -> knn(vector, size, filters);
+            case HYBRID, HYBRID_RERANK, HYBRID_RERANK_ESCI, HYBRID_UNDERSTAND -> Map.of("hybrid", Map.of(
+                    "queries", List.of(bm25(text, filters), knn(vector, size, filters)), "pagination_depth", size));
         };
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("size", size);
@@ -69,7 +113,7 @@ public final class QueryBuilder {
         out.append(part);
     }
 
-    private static String head(String text, int limit) {
+    static String head(String text, int limit) {
         if (text.length() <= limit) {
             return text;
         }

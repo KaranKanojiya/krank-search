@@ -21,3 +21,6 @@ __pycache__/
 *.log
 .env
 .run/
+
+# Fine-tuned models (`make train-rerank`)
+/models/

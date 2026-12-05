@@ -65,6 +65,20 @@ def write(evals_dir: Path, stats: dict | None) -> Path:
         out += [f"## Rerank depth tuning on the dev set ({rerank['queries']:,} queries)", "",
                 "A cross-encoder rescores the top N hybrid results. Deeper finds more but costs latency "
                 "(CPU, ONNX).", ""] + _method_table(rerank) + [""]
+    esci = _load(evals_dir, "dev-rerank-esci")
+    if esci:
+        out += [f"## Fine-tuned reranker on the dev set ({esci['queries']:,} queries)", "",
+                "The same cross-encoder fine-tuned on the 3,000 train queries' labels (`make train-rerank`). "
+                "It learned only from labelled products, so reranking deeper pulls in unlabelled ones it "
+                "was never taught to push down.", ""] + _method_table(esci) + [""]
+    understand = _load(evals_dir, "dev-understand")
+    if understand:
+        out += [f"## Query understanding on the dev set ({understand['queries']:,} queries)", "",
+                "A local LLM splits negations (\"without mesh liner\") into a cleaned query and title phrases "
+                "to exclude; only queries with a negation word reach it. It hurts: products that lack "
+                "something often say so in their title (\"planter without drainage hole\"), so excluding the "
+                "phrase removes the right products. Kept as a measured method, off by default.", ""
+                ] + _method_table(understand) + [""]
     path = evals_dir / "RESULTS.md"
     path.write_text("\n".join(out))
     return path

@@ -8,6 +8,9 @@
     "vector": 0.4535,
     "hybrid-rrf": 0.4778,
     "hybrid-minmax": 0.4906,
-    "hybrid-minmax-rerank": 0.5005
+    "hybrid-minmax-rerank": 0.5005,
+    "hybrid-minmax-rerank-esci": 0.5062,
+    "hybrid-minmax-understand": 0.4859,
+    "hybrid-minmax-rerank-esci-understand": 0.4996
   }
 }

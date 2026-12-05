@@ -17,6 +17,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# Only for `krank train-rerank` (fine-tuning); serving and evaluation use ONNX via fastembed.
+train = ["torch>=2.4", "transformers>=4.44,<5", "onnx>=1.16"]
 
 [project.scripts]
 krank = "krank.cli:main"

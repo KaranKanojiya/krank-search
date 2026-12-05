@@ -18,6 +18,16 @@ spring:
     resources:
       static-locations: file:${krank.repo-dir}/web/dist/
   ai:
+    # "Compare the top 3" answers: a local LLM via Ollama (`ollama pull qwen3:4b-instruct`).
+    model:
+      embedding: none
+    ollama:
+      base-url: ${KR_OLLAMA_URL:http://127.0.0.1:11434}
+      chat:
+        options:
+          model: ${KR_LLM_MODEL:qwen3:4b-instruct}
+          temperature: 0.0
+          num-predict: 300
     mcp:
       server:
         name: krank-search

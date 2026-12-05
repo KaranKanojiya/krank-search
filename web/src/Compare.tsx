@@ -2,9 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { EXAMPLES, METHODS, search, type SearchResult } from "./api";
 import { HitList, Legend, Summary } from "./Results";
 
-const COLUMNS = ["bm25", "vector", "hybrid-minmax-rerank"];
-
-export default function Compare({ initialQuery }: { initialQuery: string }) {
+export default function Compare({ initialQuery, best }: { initialQuery: string; best: string }) {
+  const COLUMNS = ["bm25", "vector", best];
   const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<Record<string, SearchResult | string>>({});
   const [busy, setBusy] = useState(false);

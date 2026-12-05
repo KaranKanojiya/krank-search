@@ -88,3 +88,48 @@ def test_rerank_text_is_short():
     from krank.rerank import rerank_text
     text = rerank_text({"title": "Mug", "brand": "Acme", "color": "", "bullets": "word " * 200})
     assert text.startswith("Mug | Acme | ") and len(text) < 230
+
+
+class ReverseReranker:
+    def scores(self, query, texts):
+        return [-float(len(t)) for t in texts]  # shorter text = "more relevant"
+
+
+def test_method_picks_its_named_reranker():
+    hits = [{"_id": str(i), "_score": 10.0 - i, "_source": {"title": "x" * (i + 1)}} for i in range(3)]
+    s = Searcher(client=FakeClient(hits), index="products", embedder=FakeEmbedder(), reranker=FakeReranker(),
+                 rerankers={"esci": ReverseReranker()})
+    base = s.search("shoes", rerank_method(METHODS["bm25"], depth=3), size=3)
+    esci = s.search("shoes", rerank_method(METHODS["bm25"], depth=3, reranker="esci"), size=3)
+    assert [p for p, _ in base] == ["2", "1", "0"] and [p for p, _ in esci] == ["0", "1", "2"]
+
+
+def test_missing_fine_tuned_reranker_says_how_to_get_it():
+    s = Searcher(client=FakeClient([{"_id": "1", "_score": 1.0, "_source": {}}]), index="products",
+                 embedder=FakeEmbedder(), reranker=FakeReranker())
+    with pytest.raises(RuntimeError, match="train-rerank"):
+        s.search("shoes", rerank_method(METHODS["bm25"], depth=1, reranker="esci"), size=1)
+
+
+def test_rerank_method_names():
+    assert rerank_method(METHODS["hybrid-minmax"], 10).name == "hybrid-minmax-rerank-10"
+    assert rerank_method(METHODS["hybrid-minmax"], 10, "esci").name == "hybrid-minmax-rerank-esci-10"
+
+
+def test_understood_exclusions_reach_both_halves_of_hybrid():
+    from krank.search import Method
+    from krank.understand import Understanding
+    s = searcher()
+    s.understander = lambda text: Understanding("multitool", ("knife",))
+    body = s.body("multitool", Method("h", "hybrid", fusion="minmax", bm25_weight=0.5, understand=True), 10,
+                  ("knife",))
+    bm25, knn = body["query"]["hybrid"]["queries"]
+    assert bm25["bool"]["must_not"] == [{"match_phrase": {"title": "knife"}}]
+    assert knn["knn"]["embedding"]["filter"] == {"bool": {"must_not": [{"match_phrase": {"title": "knife"}}]}}
+
+
+def test_no_exclusions_keep_the_plain_bodies():
+    from krank.search import knn_query, without, bm25_query
+    import numpy as np
+    assert without(bm25_query("x"), ()) == bm25_query("x")
+    assert "filter" not in knn_query(np.zeros(3), 5)["knn"]["embedding"]

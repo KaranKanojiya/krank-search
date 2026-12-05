@@ -12,7 +12,8 @@ import hashlib
 import json
 from pathlib import Path
 
-RANKING_FILES = ("search.py", "rerank.py", "text.py", "embed.py", "index.py", "metrics.py", "data.py")
+RANKING_FILES = ("search.py", "rerank.py", "text.py", "embed.py", "index.py", "metrics.py", "data.py",
+                 "understand.py")
 PACKAGE_DIR = Path(__file__).resolve().parent
 DEFAULT_TOLERANCE = 0.005
 

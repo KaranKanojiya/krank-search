@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import About from "./About";
+import { BEST_FALLBACK, methods, type Methods } from "./api";
 import Compare from "./Compare";
 import Evals from "./Evals";
 import Logo from "./Logo";
@@ -13,6 +14,9 @@ export default function App() {
   const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "search");
   const [about, setAbout] = useState(params.get("about") === "1");
   const query = params.get("q") ?? "";
+  // undefined: loading; null: the API could not say, so offer every method.
+  const [avail, setAvail] = useState<Methods | null | undefined>(undefined);
+  useEffect(() => { methods().then(setAvail).catch(() => setAvail(null)); }, []);
 
   return (
     <div className="app">
@@ -32,8 +36,11 @@ export default function App() {
         </nav>
       </header>
       <main>
-        {tab === "search" && <Search initialQuery={query} initialMethod={params.get("method") ?? "hybrid-minmax-rerank"} />}
-        {tab === "compare" && <Compare initialQuery={query} />}
+        {tab === "search" && avail !== undefined && (
+          <Search initialQuery={query} initialMethod={params.get("method") ?? avail?.best ?? BEST_FALLBACK}
+            available={avail ? new Set(avail.methods.filter((m) => m.available).map((m) => m.id)) : null} />
+        )}
+        {tab === "compare" && avail !== undefined && <Compare initialQuery={query} best={avail?.best ?? BEST_FALLBACK} />}
         {tab === "evals" && <Evals />}
       </main>
       <footer className="foot">

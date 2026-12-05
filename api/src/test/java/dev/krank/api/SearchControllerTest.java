@@ -2,7 +2,9 @@ package dev.krank.api;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -28,14 +30,20 @@ class SearchControllerTest {
     @MockitoBean
     Judgements judgements;
 
+    @MockitoBean
+    AnswerService answers;
+
+    @MockitoBean
+    ModelClient models;
+
     @org.junit.jupiter.api.BeforeEach
     void passThroughLabels() {
-        when(judgements.annotate(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(judgements.annotate(any(), anyBoolean())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     @Test
     void returnsHits() throws Exception {
-        when(service.search(anyString(), any(), anyInt())).thenReturn(new SearchResult("mug", "hybrid-minmax", 7,
+        when(service.search(anyString(), any(), anyInt(), any(), anyBoolean())).thenReturn(new SearchResult("mug", "hybrid-minmax", 7,
                 List.of(new SearchResult.Hit(1, "B0001", 0.9, "Coffee Mug", "Acme", "Blue"))));
         mvc.perform(get("/api/search").param("q", "mug"))
                 .andExpect(status().isOk())
@@ -52,7 +60,45 @@ class SearchControllerTest {
 
     @Test
     void backendDownIs502() throws Exception {
-        when(service.search(anyString(), any(), anyInt())).thenThrow(new IllegalStateException("down"));
+        when(service.search(anyString(), any(), anyInt(), any(), anyBoolean())).thenThrow(new IllegalStateException("down"));
         mvc.perform(get("/api/search").param("q", "mug")).andExpect(status().isBadGateway());
+    }
+
+    @Test
+    void brandFilterReachesTheServiceAndSkipsNdcg() throws Exception {
+        when(service.search(anyString(), any(), anyInt(), eq(new Filters("Acme", null, List.of())), anyBoolean()))
+                .thenReturn(new SearchResult("mug", "bm25", 3, List.of()));
+        mvc.perform(get("/api/search").param("q", "mug").param("method", "bm25").param("brand", "Acme"))
+                .andExpect(status().isOk());
+        org.mockito.Mockito.verify(judgements).annotate(any(), eq(false));
+    }
+
+    @Test
+    void randomQueryComesFromTheLabels() throws Exception {
+        when(judgements.random(eq("test"), any()))
+                .thenReturn(java.util.Optional.of(new Judgements.LabelledQuery("phone 11pro max", "test", 16)));
+        mvc.perform(get("/api/queries/random").param("split", "test"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.query").value("phone 11pro max"));
+    }
+
+    @Test
+    void answerDefaultsToTheBestMethod() throws Exception {
+        when(service.bestMethod()).thenReturn(SearchMethod.HYBRID_RERANK_ESCI);
+        when(answers.compare(eq("mug"), eq(SearchMethod.HYBRID_RERANK_ESCI), any()))
+                .thenReturn(new AnswerService.Answer("mug", "hybrid-minmax-rerank-esci", "[1] fits.", List.of(), 5));
+        mvc.perform(get("/api/answer").param("q", "mug"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answer").value("[1] fits."));
+    }
+
+    @Test
+    void llmDownIs502WithItsOwnMessage() throws Exception {
+        when(service.bestMethod()).thenReturn(SearchMethod.HYBRID_RERANK);
+        when(answers.compare(anyString(), any(), any()))
+                .thenThrow(new AnswerService.LlmUnavailableException(new RuntimeException("refused")));
+        mvc.perform(get("/api/answer").param("q", "mug"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("Ollama")));
     }
 }

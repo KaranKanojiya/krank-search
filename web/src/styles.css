@@ -110,3 +110,12 @@ tr.best td { font-weight: 600; background: var(--brand-soft); }
 .about-foot { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 0.9rem; }
 
 @media (max-width: 900px) { .columns { grid-template-columns: 1fr; } }
+
+.suggestion.active { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+.facets { display: flex; flex-direction: column; gap: 6px; }
+.facet-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.answer { background: var(--brand-soft); border-radius: 10px; padding: 10px 14px; margin: 4px 0 10px; }
+.answer-text { margin: 0 0 4px; line-height: 1.5; }
+.answer .muted { margin: 0; }
+.cite { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 5px; background: var(--brand); color: #fff; font-size: 0.7rem; font-weight: 700; margin: 0 2px; vertical-align: 1px; }

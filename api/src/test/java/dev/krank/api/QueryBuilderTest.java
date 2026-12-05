@@ -55,4 +55,37 @@ class QueryBuilderTest {
         assertThat(SearchMethod.fromId("hybrid-minmax-rerank")).isEqualTo(SearchMethod.HYBRID_RERANK);
         assertThatThrownBy(() -> SearchMethod.fromId("magic")).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void eachRerankMethodNamesItsModel() {
+        assertThat(SearchMethod.fromId("hybrid-minmax-rerank-esci")).isEqualTo(SearchMethod.HYBRID_RERANK_ESCI);
+        assertThat(SearchMethod.HYBRID_RERANK.reranker()).isEqualTo("base");
+        assertThat(SearchMethod.HYBRID_RERANK_ESCI.reranker()).isEqualTo("esci");
+        assertThat(SearchMethod.HYBRID.reranks()).isFalse();
+        assertThat(SearchMethod.HYBRID_RERANK_ESCI.isHybrid()).isTrue();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void filtersNarrowBothBm25AndKnnLikeThePythonExclusions() {
+        Filters filters = new Filters("Acme", " Blue ", List.of("knife"));
+        Map<String, Object> body = QueryBuilder.body(SearchMethod.HYBRID_UNDERSTAND, "multitool", new float[] {0.1f}, 10,
+                filters);
+        Map<String, Object> hybrid = (Map<String, Object>) ((Map<String, Object>) body.get("query")).get("hybrid");
+        List<Map<String, Object>> queries = (List<Map<String, Object>>) hybrid.get("queries");
+        Map<String, Object> bool = (Map<String, Object>) queries.get(0).get("bool");
+        assertThat(bool.get("must_not")).isEqualTo(List.of(Map.of("match_phrase", Map.of("title", "knife"))));
+        assertThat(bool.get("filter")).isEqualTo(List.of(Map.of("term", Map.of("brand.keyword", "Acme")),
+                Map.of("term", Map.of("color.keyword", "Blue"))));
+        Map<String, Object> knn = (Map<String, Object>) ((Map<String, Object>) queries.get(1).get("knn")).get("embedding");
+        assertThat(((Map<String, Object>) knn.get("filter")).get("bool")).isEqualTo(bool.entrySet().stream()
+                .filter(e -> !e.getKey().equals("must")).collect(java.util.stream.Collectors.toMap(
+                        Map.Entry::getKey, Map.Entry::getValue)));
+    }
+
+    @Test
+    void noFiltersLeavesTheEvaluatedQueryUnchanged() {
+        assertThat(QueryBuilder.bm25("mug", Filters.NONE)).isEqualTo(QueryBuilder.bm25("mug"));
+        assertThat(QueryBuilder.knn(new float[] {0.1f}, 5).toString()).doesNotContain("filter");
+    }
 }
