@@ -114,7 +114,7 @@ Per query type, the disagreement examples and the dev sweeps: [evals/RESULTS.md]
 |---|---|
 | ![running shoes filtered to Nike; filtered results are not scored](docs/images/search-filter.png) | ![multitool without knife: what the LLM searched and excluded](docs/images/search-understand.png) |
 
-Each result shows how far it moved against plain hybrid (animated when you switch method), and a click shows its score at each step: BM25, vector, hybrid blend, rerank. The answer streams in from a local LLM, grounded only on the top 3 products, and is **not evaluated**. More in the [web UI walkthrough](docs/CONSOLE.md).
+The home page has the measured headline numbers, the steps of the selected method, grouped suggested queries and an interactive "product space" background. Each result shows how far it moved against plain hybrid (animated when you switch method), and a click shows its score at each step: BM25, vector, hybrid blend, rerank. The answer streams in from a local LLM, grounded only on the top 3 products, and is **not evaluated**. More in the [web UI walkthrough](docs/CONSOLE.md).
 
 ## Evals in CI
 

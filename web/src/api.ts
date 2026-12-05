@@ -48,7 +48,7 @@ export const LABELS: Record<Label, string> = {
   unjudged: "Not judged",
 };
 
-/** Labelled test queries where the methods disagree: good for seeing what each one is good at. */
+/** Labelled test queries where the methods disagree: good for the Compare tab. */
 export const EXAMPLES = [
   "phone 11pro max",
   "girly girl shirts",
@@ -57,6 +57,26 @@ export const EXAMPLES = [
   "billiards baskets",
   "the natural dvd",
 ];
+
+export type TryGroup = { icon: string; title: string; about: string; queries: { q: string; note?: string }[] };
+
+/** Search-page suggestions: labelled queries, so each gets a score. Notes are live NDCG@10 measured with the API. */
+export const TRY_GROUPS: TryGroup[] = [
+  { icon: "👟", title: "Brands", about: "Brand + product type", queries: [
+    { q: "nike dri fit shirt" }, { q: "adidas triple black ultraboost" },
+    { q: "under armour ball caps for men" }, { q: "apple airpods" },
+  ] },
+  { icon: "🎯", title: "The reranker fixes it", about: "Hybrid ranks cases or the wrong item first", queries: [
+    { q: "phone 11pro max", note: "0.67 → 0.93" }, { q: "under armour ball caps for men", note: "0.37 → 0.58" },
+  ] },
+  { icon: "⚖️", title: "Keywords vs meaning", about: "Open Compare to see each side win", queries: [
+    { q: "baldi's", note: "BM25 wins" }, { q: "nike dri fit shirt", note: "vector wins" },
+    { q: "rechargeable vrla 12v 5ah 20 hour" },
+  ] },
+];
+
+/** The same queries once each, for the sidebar. */
+export const TRY_QUERIES = [...new Set(TRY_GROUPS.flatMap((g) => g.queries.map((x) => x.q)))];
 
 export async function getJson<T>(path: string): Promise<T> {
   const r = await fetch(path);

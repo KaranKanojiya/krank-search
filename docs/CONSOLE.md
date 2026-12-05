@@ -23,7 +23,11 @@ The web UI is a React + TypeScript app served by the search API on **http://loca
 
 ## Searching
 
-![Search tab, empty](images/search-start.png)
+![Search tab, home page](images/search-start.png)
+
+The home page shows the measured headline numbers (best NDCG@10 and its gain over BM25 come from the committed test results, `/api/evals`), the steps the selected method runs (BM25 and vector → hybrid blend → rerank → top 10; steps it skips are dimmed), and suggested queries in three groups: **Brands**, **The reranker fixes it** (live NDCG@10, Hybrid → Hybrid + fine-tuned rerank) and **Keywords vs meaning**. All of them are labelled queries, so they get a score. The background is a "product space": dots near the pointer link to it, like a vector search finding nearest neighbours. It stays still if the system asks for reduced motion, and fades out once results show.
+
+![Home page in dark mode](images/home-dark.png)
 
 Type any shopping query (up to 300 characters) and press **Enter** or **Search**; press **/** anywhere to jump to the search box. While you type, the box suggests **labelled queries** that contain your words (from `/api/queries/suggest`), so you can pick one that will get a score. **🎲 random test query** picks one of the 1,000 labelled test queries.
 
@@ -50,7 +54,7 @@ Any query works. A query that isn't one of the labelled ones shows results witho
 
 ## Reading the labels
 
-The six chips under the search box are **labelled test queries**: people have judged products for them. Pick one (or the 🎲 button, or a suggestion), and every result gets a chip with its human label:
+The suggested queries (on the home page, and under **Try** next to results) are **labelled queries**: people have judged products for them. Pick one (or the 🎲 button, or a suggestion), and every result gets a chip with its human label:
 
 ![Labelled query with chips and NDCG](images/search-results.png)
 

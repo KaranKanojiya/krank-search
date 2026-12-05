@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  EXAMPLES, METHODS, methodName, randomQuery, search, streamAnswer, suggest,
+  METHODS, TRY_QUERIES, methodName, randomQuery, search, streamAnswer, suggest,
   type Filters, type LabelledQuery, type SearchResult,
 } from "./api";
+import Background from "./Background";
+import { HomeIntro, Pipeline, TryGroups } from "./Home";
 import { HitList, Legend, type Move } from "./Results";
 
 type Props = { initialQuery: string; initialMethod: string; available: Set<string> | null };
@@ -30,6 +32,25 @@ const baselineOf = (method: string) => (method === "hybrid-minmax" ? "bm25" : "h
 
 const rankedBy = (method: string) =>
   method === "bm25" ? "bm25" : method === "vector" ? "vector" : method.includes("rerank") ? "rerank" : "fused";
+
+/** On the home page, the placeholder types out example queries. */
+function useTypedPlaceholder(enabled: boolean): string {
+  const fallback = "Search 85,369 products, e.g. insulated water bottle";
+  const [text, setText] = useState(fallback);
+  useEffect(() => {
+    if (!enabled || matchMedia("(prefers-reduced-motion: reduce)").matches) return setText(fallback);
+    let q = 0, i = 0, pause = 0;
+    const t = setInterval(() => {
+      if (pause > 0) { pause--; return; }
+      const word = TRY_QUERIES[q % TRY_QUERIES.length];
+      i++;
+      setText(`Try: ${word.slice(0, i)}`);
+      if (i >= word.length) { pause = 25; i = 0; q++; }
+    }, 70);
+    return () => clearInterval(t);
+  }, [enabled]);
+  return text;
+}
 
 /** Shows "[2]" citations as chips; React escapes the text, so model output is never HTML. */
 function Cited({ text }: { text: string }) {
@@ -134,11 +155,15 @@ export default function Search({ initialQuery, initialMethod, available }: Props
   const delta = result?.ndcg10 !== undefined && baseline?.ndcg10 !== undefined ? result.ndcg10 - baseline.ndcg10 : undefined;
   const moves = result ? movesAgainst(result, baseline) : undefined;
   const streaming = answer !== null && !answer.done;
+  const home = !result;
+  const placeholder = useTypedPlaceholder(home && !query);
 
   return (
-    <div className="page wide-ish">
+    <div className={home ? "page wide-ish home" : "page wide-ish"}>
+      <Background active={home} />
+      {home && <HomeIntro />}
       <form className="hero" onSubmit={submit}>
-        <input ref={input} value={query} maxLength={300} placeholder="Search 85,369 products, e.g. insulated water bottle"
+        <input ref={input} value={query} maxLength={300} placeholder={placeholder}
           list="labelled-queries" onChange={(e) => setQuery(e.target.value)} autoFocus aria-label="Search query" />
         <datalist id="labelled-queries">
           {hints.map((h) => <option key={h.query} value={h.query}>{`labelled ${h.split} query`}</option>)}
@@ -162,37 +187,40 @@ export default function Search({ initialQuery, initialMethod, available }: Props
 
       {error && <div className="banner error">{error}</div>}
 
-      <div className={result ? "layout" : "layout empty"}>
+      {!result && (
+        <>
+          <Pipeline method={method} />
+          <TryGroups pick={pick} random={random} />
+        </>
+      )}
+
+      {result && <div className="layout">
         <aside className="card side">
-          {result && (
-            <>
-              {result.ndcg10 !== undefined ? (
-                <div className="score">
-                  <Ring value={result.ndcg10} />
-                  <div>
-                    <div className="score-value">{result.ndcg10.toFixed(3)}</div>
-                    <div className="muted small">NDCG@10</div>
-                    {delta !== undefined && (
-                      <div className={delta >= 0 ? "delta up" : "delta down"}>
-                        {delta >= 0 ? "▲ +" : "▼ "}{delta.toFixed(3)} vs {methodName(baselineOf(method))}
-                      </div>
-                    )}
+          {result.ndcg10 !== undefined ? (
+            <div className="score">
+              <Ring value={result.ndcg10} />
+              <div>
+                <div className="score-value">{result.ndcg10.toFixed(3)}</div>
+                <div className="muted small">NDCG@10</div>
+                {delta !== undefined && (
+                  <div className={delta >= 0 ? "delta up" : "delta down"}>
+                    {delta >= 0 ? "▲ +" : "▼ "}{delta.toFixed(3)} vs {methodName(baselineOf(method))}
                   </div>
-                </div>
-              ) : (
-                <p className="muted small">Not a labelled query, so there is no score. Pick one from <b>Try</b> to see one.</p>
-              )}
-              {result.ndcg10 !== undefined && (
-                <div className="label-strip" title="Human label of each result, rank 1 to 10">
-                  {result.hits.map((h) => <span key={h.productId} className={`l-bar l-${h.label ?? "unjudged"}`} />)}
-                </div>
-              )}
-              <p className="muted small">
-                {result.tookMs} ms{result.judgedSplit ? ` · labelled ${result.judgedSplit} query` : ""}
-                {filtered ? " · filtered, so not scored" : ""}
-              </p>
-            </>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="muted small">Not a labelled query, so there is no score. Pick one from <b>Try</b> to see one.</p>
           )}
+          {result.ndcg10 !== undefined && (
+            <div className="label-strip" title="Human label of each result, rank 1 to 10">
+              {result.hits.map((h) => <span key={h.productId} className={`l-bar l-${h.label ?? "unjudged"}`} />)}
+            </div>
+          )}
+          <p className="muted small">
+            {result.tookMs} ms{result.judgedSplit ? ` · labelled ${result.judgedSplit} query` : ""}
+            {filtered ? " · filtered, so not scored" : ""}
+          </p>
           {[["brand", brands], ["color", colors]].map(([key, values]) => (values as string[]).length > 0 && (
             <div key={key as string}>
               <h4>{key === "brand" ? "Brand" : "Colour"}</h4>
@@ -209,11 +237,10 @@ export default function Search({ initialQuery, initialMethod, available }: Props
             <button className="suggestion" title="A random query from the 1,000 labelled test queries" onClick={random}>
               🎲 random test query
             </button>
-            {EXAMPLES.map((q) => <button key={q} className="suggestion" onClick={() => pick(q)}>{q}</button>)}
+            {TRY_QUERIES.map((q) => <button key={q} className="suggestion" onClick={() => pick(q)}>{q}</button>)}
           </div>
         </aside>
 
-        {result && (
           <section className="card main">
             {result.understood && (
               <div className="banner small">
@@ -252,8 +279,7 @@ export default function Search({ initialQuery, initialMethod, available }: Props
             <HitList hits={result.hits} moves={moves} explain rankedBy={rankedBy(method)} />
             {result.ndcg10 !== undefined && <Legend />}
           </section>
-        )}
-      </div>
+      </div>}
     </div>
   );
 }

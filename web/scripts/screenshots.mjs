@@ -21,7 +21,13 @@ const shot = async (name, fullPage = false) => {
 
 try {
   await page.goto(`${BASE}/`, { waitUntil: "networkidle0" });
+  await page.mouse.move(900, 560); // lights up the nearest dots in the background
+  await new Promise((r) => setTimeout(r, 1200));
   await shot("search-start");
+  await page.goto(`${BASE}/?theme=dark`, { waitUntil: "networkidle0" });
+  await page.mouse.move(900, 560);
+  await new Promise((r) => setTimeout(r, 1200));
+  await shot("home-dark");
 
   await page.goto(`${BASE}/?tab=search&q=${encodeURIComponent("phone 11pro max")}&method=hybrid-minmax-rerank-esci`, { waitUntil: "networkidle0" });
   await page.waitForSelector(".hits", { timeout: WAIT });
