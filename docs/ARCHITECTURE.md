@@ -119,7 +119,7 @@ Result: dev 0.4993 → 0.4950 (the first try was 0.4884; one bug fix and one pro
 
 | Class | Role |
 |---|---|
-| `SearchController` | `GET /api/search`, `/api/methods`, `/api/queries/random`, `/api/queries/suggest`, `/api/answer`: input validation, maps errors to 400 / 502, annotates results with labels (no NDCG when a filter is on) |
+| `SearchController` | `GET /api/search`, `/api/methods`, `/api/queries/random`, `/api/queries/suggest`, `/api/answer`, `/api/answer/stream` (Server-Sent Events): input validation, maps errors to 400 / 502, annotates results with labels (no NDCG when a filter is on) |
 | `SearchService` | optional query understanding (model server) → embed (model server) → OpenSearch request (`QueryBuilder`, with `Filters`) → optional rerank (model server, `base` or `esci`); `bestMethod()` picks the fine-tuned reranker when the model server has it |
 | `SearchMethod` | the API's methods and which reranker each uses |
 | `Filters` | brand and colour facet filters (≤ 100 characters) and the excluded phrases from query understanding |

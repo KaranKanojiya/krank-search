@@ -7,6 +7,8 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,12 +16,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClientException;
+import reactor.core.publisher.Flux;
 
 @RestController
 @RequestMapping("/api")
 public class SearchController {
 
     private static final Logger log = LoggerFactory.getLogger(SearchController.class);
+    static final String LLM_DOWN = "LLM unavailable (is Ollama running with the model pulled? `ollama pull qwen3:4b-instruct`)";
     private final SearchService search;
     private final Judgements judgements;
     private final AnswerService answers;
@@ -38,9 +42,10 @@ public class SearchController {
                                @RequestParam(defaultValue = "hybrid-minmax") String method,
                                @RequestParam(defaultValue = "10") int size,
                                @RequestParam(required = false) String brand,
-                               @RequestParam(required = false) String color) {
+                               @RequestParam(required = false) String color,
+                               @RequestParam(defaultValue = "false") boolean explain) {
         Filters filters = new Filters(brand, color, List.of());
-        SearchResult result = search.search(query, SearchMethod.fromId(method), size, filters, false);
+        SearchResult result = search.search(query, SearchMethod.fromId(method), size, filters, false, explain);
         return judgements.annotate(result, filters.brand() == null && filters.color() == null);
     }
 
@@ -78,6 +83,19 @@ public class SearchController {
         return answers.compare(query, m, new Filters(brand, color, List.of()));
     }
 
+    /** Streamed "compare the top 3" (Server-Sent Events); errors arrive as an `error` event. */
+    @GetMapping(value = "/answer/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<ServerSentEvent<Object>> answerStream(@RequestParam("q") String query,
+                                                      @RequestParam(required = false) String method,
+                                                      @RequestParam(required = false) String brand,
+                                                      @RequestParam(required = false) String color) {
+        return Flux.defer(() -> {
+            SearchMethod m = method == null ? search.bestMethod() : SearchMethod.fromId(method);
+            return answers.stream(query, m, new Filters(brand, color, List.of()));
+        }).onErrorResume(e -> Flux.just(ServerSentEvent.<Object>builder(Map.of("error", AnswerService.errorMessage(e)))
+                .event("error").build()));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -86,8 +104,7 @@ public class SearchController {
     @ExceptionHandler(AnswerService.LlmUnavailableException.class)
     ResponseEntity<Map<String, String>> llmDown(AnswerService.LlmUnavailableException e) {
         log.warn("LLM failed: {}", e.getCause().toString());
-        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("error",
-                "LLM unavailable (is Ollama running with the model pulled? `ollama pull qwen3:4b-instruct`)"));
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("error", LLM_DOWN));
     }
 
     @ExceptionHandler({RestClientException.class, IllegalStateException.class})

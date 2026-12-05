@@ -17,6 +17,8 @@ public class SearchService {
     public static final int MAX_QUERY_CHARS = 300;
     public static final int MAX_SIZE = 50;
     private static final Logger log = LoggerFactory.getLogger(SearchService.class);
+    /** Hit key holding the hybrid score from before reranking, for explanations. */
+    private static final String FUSED = "_fused";
 
     private final KrankProperties props;
     private final RestClient opensearch;
@@ -30,11 +32,15 @@ public class SearchService {
     }
 
     public SearchResult search(String rawQuery, SearchMethod method, int size) {
-        return search(rawQuery, method, size, Filters.NONE, false);
+        return search(rawQuery, method, size, Filters.NONE, false, false);
     }
 
-    /** `details` adds each hit's bullets, for grounded answers. */
-    public SearchResult search(String rawQuery, SearchMethod method, int size, Filters filters, boolean details) {
+    /**
+     * `details` adds each hit's bullets, for grounded answers. `explain` adds per-step scores (two small extra
+     * queries after ranking; the ranking and `tookMs` are unaffected).
+     */
+    public SearchResult search(String rawQuery, SearchMethod method, int size, Filters filters, boolean details,
+                               boolean explain) {
         String query = validate(rawQuery, size);
         long start = System.nanoTime();
         String text = query;
@@ -50,6 +56,7 @@ public class SearchService {
         if (method.reranks()) {
             hits = rerank(text, hits, method.reranker());
         }
+        long took = (System.nanoTime() - start) / 1_000_000;
         List<SearchResult.Hit> out = new ArrayList<>();
         for (int i = 0; i < Math.min(size, hits.size()); i++) {
             Map<String, Object> hit = hits.get(i);
@@ -59,7 +66,37 @@ public class SearchService {
                     str(source, "title"), str(source, "brand"), str(source, "color"), null,
                     details ? QueryBuilder.head(str(source, "bullets").replaceAll("\\s+", " ").strip(), 300) : null));
         }
-        return new SearchResult(query, method.id(), (System.nanoTime() - start) / 1_000_000, out, understood);
+        if (explain && !out.isEmpty()) {
+            out = explain(method, text, vector, hits.subList(0, out.size()), out);
+        }
+        return new SearchResult(query, method.id(), took, out, understood);
+    }
+
+    private List<SearchResult.Hit> explain(SearchMethod method, String text, float[] vector,
+                                           List<Map<String, Object>> ranked, List<SearchResult.Hit> out) {
+        List<String> ids = out.stream().map(SearchResult.Hit::productId).toList();
+        Map<String, Double> bm25 = scores(QueryBuilder.scoreBody(text, null, ids));
+        Map<String, Double> knn = scores(QueryBuilder.scoreBody(text, vector == null ? models.embed(text) : vector, ids));
+        List<SearchResult.Hit> explained = new ArrayList<>();
+        for (int i = 0; i < out.size(); i++) {
+            SearchResult.Hit h = out.get(i);
+            Object fused = ranked.get(i).get(FUSED);
+            explained.add(h.withScores(new SearchResult.Scores(bm25.get(h.productId()), knn.get(h.productId()),
+                    method.isHybrid() ? (fused instanceof Number n ? n.doubleValue() : h.score()) : null,
+                    method.reranks() && i < props.rerankDepth() ? h.score() : null)));
+        }
+        return explained;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Double> scores(Map<String, Object> body) {
+        Map<String, Object> response = opensearch.post().uri("/" + props.index() + "/_search")
+                .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().body(Map.class);
+        Map<String, Double> out = new java.util.HashMap<>();
+        for (Map<String, Object> hit : (List<Map<String, Object>>) ((Map<String, Object>) response.get("hits")).get("hits")) {
+            out.put((String) hit.get("_id"), ((Number) hit.get("_score")).doubleValue());
+        }
+        return out;
     }
 
     /** The best measured method the model server can run: the ESCI fine-tuned reranker if it is trained. */
@@ -108,6 +145,7 @@ public class SearchService {
         List<Double> scores = models.rerank(text, texts, model);
         for (int i = 0; i < depth; i++) {
             Map<String, Object> copy = new java.util.HashMap<>(hits.get(i));
+            copy.put(FUSED, hits.get(i).get("_score"));
             copy.put("_score", scores.get(i));
             head.add(copy);
         }
@@ -116,6 +154,7 @@ public class SearchService {
         List<Map<String, Object>> out = new ArrayList<>(head);
         for (int i = depth; i < hits.size(); i++) {
             Map<String, Object> copy = new java.util.HashMap<>(hits.get(i));
+            copy.put(FUSED, hits.get(i).get("_score"));
             copy.put("_score", floor - 1 - (i - depth));
             out.add(copy);
         }

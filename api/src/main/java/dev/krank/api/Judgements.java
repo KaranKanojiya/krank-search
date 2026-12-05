@@ -101,7 +101,7 @@ public class Judgements {
         return lookup(result.query()).map(j -> {
             List<SearchResult.Hit> hits = result.hits().stream().map(h -> new SearchResult.Hit(h.rank(), h.productId(),
                     h.score(), h.title(), h.brand(), h.color(), j.labels().getOrDefault(h.productId(), "unjudged"),
-                    h.bullets())).toList();
+                    h.bullets(), h.scores())).toList();
             Double ndcg = score ? ndcgAt10(hits.stream().map(SearchResult.Hit::label).toList(), j.labels().values()) : null;
             return new SearchResult(result.query(), result.method(), result.tookMs(), j.split(), ndcg, hits,
                     result.understood());

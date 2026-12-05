@@ -88,4 +88,17 @@ class QueryBuilderTest {
         assertThat(QueryBuilder.bm25("mug", Filters.NONE)).isEqualTo(QueryBuilder.bm25("mug"));
         assertThat(QueryBuilder.knn(new float[] {0.1f}, 5).toString()).doesNotContain("filter");
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void scoreBodiesAreRestrictedToTheRankedIds() {
+        List<String> ids = List.of("B1", "B2");
+        Map<String, Object> bm25 = QueryBuilder.scoreBody("mug", null, ids);
+        assertThat(bm25.get("size")).isEqualTo(2);
+        assertThat(bm25.toString()).contains("ids={values=[B1, B2]}").contains("multi_match");
+        Map<String, Object> knn = (Map<String, Object>) ((Map<String, Object>) ((Map<String, Object>)
+                QueryBuilder.scoreBody("mug", new float[] {0.1f}, ids).get("query")).get("knn")).get("embedding");
+        assertThat(knn.get("k")).isEqualTo(2);
+        assertThat(knn.get("filter")).isEqualTo(Map.of("ids", Map.of("values", ids)));
+    }
 }

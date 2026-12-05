@@ -14,6 +14,16 @@ export default function App() {
   const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "search");
   const [about, setAbout] = useState(params.get("about") === "1");
   const query = params.get("q") ?? "";
+  // Light or dark: ?theme=dark, then the saved choice, then the system setting.
+  const [theme, setTheme] = useState<"light" | "dark">(() =>
+    (params.get("theme") ?? localStorage.getItem("krank-theme") ??
+      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) as "light" | "dark");
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  const flipTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    localStorage.setItem("krank-theme", next);
+    setTheme(next);
+  };
   // undefined: loading; null: the API could not say, so offer every method.
   const [avail, setAvail] = useState<Methods | null | undefined>(undefined);
   useEffect(() => { methods().then(setAvail).catch(() => setAvail(null)); }, []);
@@ -34,6 +44,9 @@ export default function App() {
           ))}
           <button className="tab" onClick={() => setAbout(true)}>About</button>
         </nav>
+        <button className="theme-toggle" onClick={flipTheme} aria-label="Toggle dark mode">
+          {theme === "dark" ? "☀ Light" : "☾ Dark"}
+        </button>
       </header>
       <main>
         {tab === "search" && avail !== undefined && (

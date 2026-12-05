@@ -8,6 +8,8 @@ export type Hit = {
   brand: string;
   color: string;
   label?: Label;
+  /** Per-step scores, when the search was asked to explain (`explain=true`). */
+  scores?: { bm25?: number; vector?: number; fused?: number; rerank?: number };
 };
 
 export type SearchResult = {
@@ -29,13 +31,13 @@ export type Answer = { query: string; method: string; answer: string; products: 
 
 export type Methods = { methods: { id: string; available: boolean }[]; best: string };
 
-export const METHODS: { id: string; name: string; about: string }[] = [
-  { id: "bm25", name: "BM25", about: "keyword match across title, brand, colour, bullets, description" },
-  { id: "vector", name: "Vector", about: "nearest neighbours of the query embedding (HNSW)" },
-  { id: "hybrid-minmax", name: "Hybrid", about: "BM25 and vector, scores normalised and blended 50/50" },
-  { id: "hybrid-minmax-rerank", name: "Hybrid + rerank", about: "hybrid, then an off-the-shelf cross-encoder (MS MARCO) reorders the top 10" },
-  { id: "hybrid-minmax-rerank-esci", name: "Hybrid + fine-tuned rerank", about: "hybrid, then a cross-encoder fine-tuned on 60k ESCI training labels reorders the top 10 (best measured)" },
-  { id: "hybrid-minmax-understand", name: "Hybrid + LLM understanding (experiment)", about: "a local LLM removes \"without X\" from the query and X is excluded; it lost on the test set, kept to show why" },
+export const METHODS: { id: string; name: string; short: string; about: string }[] = [
+  { id: "bm25", name: "BM25", short: "BM25", about: "keyword match across title, brand, colour, bullets, description" },
+  { id: "vector", name: "Vector", short: "Vector", about: "nearest neighbours of the query embedding (HNSW)" },
+  { id: "hybrid-minmax", name: "Hybrid", short: "Hybrid", about: "BM25 and vector, scores normalised and blended 50/50" },
+  { id: "hybrid-minmax-rerank", name: "Hybrid + rerank", short: "+ Rerank", about: "hybrid, then an off-the-shelf cross-encoder (MS MARCO) reorders the top 10" },
+  { id: "hybrid-minmax-rerank-esci", name: "Hybrid + fine-tuned rerank", short: "+ Fine-tuned", about: "hybrid, then a cross-encoder fine-tuned on 60k ESCI training labels reorders the top 10 (best measured)" },
+  { id: "hybrid-minmax-understand", name: "Hybrid + LLM understanding (experiment)", short: "LLM (exp.)", about: "a local LLM removes \"without X\" from the query and X is excluded; it lost on the test set, kept to show why" },
 ];
 
 export const LABELS: Record<Label, string> = {
@@ -69,13 +71,40 @@ function withFilters(params: URLSearchParams, filters: Filters) {
   return params;
 }
 
-export function search(query: string, method: string, size = 10, filters: Filters = {}): Promise<SearchResult> {
+export function search(query: string, method: string, size = 10, filters: Filters = {}, explain = false): Promise<SearchResult> {
   const params = withFilters(new URLSearchParams({ q: query, method, size: String(size) }), filters);
+  if (explain) params.set("explain", "true");
   return getJson<SearchResult>(`/api/search?${params}`);
 }
 
 export function answer(query: string, method: string, filters: Filters = {}): Promise<Answer> {
   return getJson<Answer>(`/api/answer?${withFilters(new URLSearchParams({ q: query, method }), filters)}`);
+}
+
+export type StreamHandlers = {
+  token: (text: string) => void;
+  done: (answer: string, tookMs: number) => void;
+  error: (message: string) => void;
+};
+
+/** "Compare the top 3", streamed over Server-Sent Events. Returns a function that stops the stream. */
+export function streamAnswer(query: string, method: string, filters: Filters, on: StreamHandlers): () => void {
+  const source = new EventSource(`/api/answer/stream?${withFilters(new URLSearchParams({ q: query, method }), filters)}`);
+  let finished = false;
+  const stop = () => { finished = true; source.close(); };
+  source.addEventListener("token", (e) => on.token(JSON.parse((e as MessageEvent).data).t));
+  source.addEventListener("done", (e) => {
+    const body = JSON.parse((e as MessageEvent).data);
+    stop();
+    on.done(body.answer, body.tookMs);
+  });
+  source.addEventListener("error", (e) => {
+    const data = (e as MessageEvent).data;
+    if (finished) return;
+    stop();
+    on.error(data ? JSON.parse(data).error : "the answer stream was interrupted");
+  });
+  return stop;
 }
 
 export const methods = () => getJson<Methods>("/api/methods");

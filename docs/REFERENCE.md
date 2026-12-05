@@ -63,6 +63,7 @@
 | `size` | 10 | 1-50 |
 | `brand` | none | optional exact filter on `brand.keyword`, at most 100 characters |
 | `color` | none | optional exact filter on `color.keyword`, at most 100 characters |
+| `explain` | `false` | `true` adds each hit's per-step `scores` (below) |
 
 ```json
 {
@@ -81,6 +82,8 @@
 
 `judgedSplit`, `ndcg10` and `label` appear only for labelled queries (`label` is `E`, `S`, `C`, `I` or `unjudged`). `ndcg10` is computed over the returned hits; with `size` below 10 it is lower than the evaluation's. With a `brand` or `color` filter, hits are still labelled but `ndcg10` is omitted: a filtered list isn't comparable with the evaluation. With `hybrid-minmax-understand`, the response adds `"understood": {"search": "…", "exclude": ["…"]}`.
 
+With `explain=true`, each hit adds `"scores": {"bm25": 8.12, "vector": 0.872, "fused": 0.5, "rerank": 1.99}`: the raw BM25 score and the vector similarity for the searched text (two extra queries restricted to the returned ids, run after ranking), the hybrid score before reranking (hybrid methods), and the cross-encoder score (rerank methods, top `rerank-depth` only). Missing keys don't apply, or the step didn't find the product. Ranking and `tookMs` are the same as without `explain`.
+
 Errors: `400 {"error": "query must be 1-300 characters"}` (and similar for size, method, brand and colour); `502 {"error": "search backend unavailable (…)"}` when OpenSearch or the model server fails (`/api/answer` says "LLM unavailable (…)" when Ollama fails). A method whose model isn't loaded (e.g. `hybrid-minmax-rerank-esci` before `make train-rerank`) also fails with 502; check `/api/methods` first.
 
 Other endpoints:
@@ -91,6 +94,7 @@ Other endpoints:
 | `GET /api/queries/random` | `split` (optional: `train`, `dev` or `test`; default any) | `{"query", "split", "judged"}`: a random labelled query; 400 if there are none (no `data/subset`) |
 | `GET /api/queries/suggest` | `q` (≤ 300 characters), `limit` (1-20, default 8) | `[{"query", "split", "judged"}]`: labelled queries containing every typed word, case-insensitive, those starting with the text first; 400 outside the limits |
 | `GET /api/answer` | `q` (1-300), `method` (default: the best available), `brand`, `color` | `{"query", "method", "answer", "products": [top 3 hits], "tookMs"}`: "Compare the top 3", a local LLM answer grounded on the top 3, citing `[1]`-`[3]`, at most 1,200 characters; not evaluated. 400 on bad input, 502 when the LLM (Ollama) or the search backend fails |
+| `GET /api/answer/stream` | as `/api/answer` | Server-Sent Events: `products` (`{"method", "products"}`), then `token` events (`{"t": "…"}`) as the model writes, then `done` (`{"answer", "tookMs"}`: the checked answer, which replaces the streamed text). Any failure, including bad input, is a single `error` event (`{"error": "…"}`) on a 200 stream |
 | `GET /api/evals` | | `{"test": …, "devFusion": …, "devRerank": …}`: the committed result files (missing ones are omitted) |
 | `GET /actuator/health` | | `{"status": "UP"}` |
 | `GET /` | | the web UI (`web/dist`) |

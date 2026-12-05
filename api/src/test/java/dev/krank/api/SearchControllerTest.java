@@ -43,7 +43,7 @@ class SearchControllerTest {
 
     @Test
     void returnsHits() throws Exception {
-        when(service.search(anyString(), any(), anyInt(), any(), anyBoolean())).thenReturn(new SearchResult("mug", "hybrid-minmax", 7,
+        when(service.search(anyString(), any(), anyInt(), any(), anyBoolean(), anyBoolean())).thenReturn(new SearchResult("mug", "hybrid-minmax", 7,
                 List.of(new SearchResult.Hit(1, "B0001", 0.9, "Coffee Mug", "Acme", "Blue"))));
         mvc.perform(get("/api/search").param("q", "mug"))
                 .andExpect(status().isOk())
@@ -60,13 +60,13 @@ class SearchControllerTest {
 
     @Test
     void backendDownIs502() throws Exception {
-        when(service.search(anyString(), any(), anyInt(), any(), anyBoolean())).thenThrow(new IllegalStateException("down"));
+        when(service.search(anyString(), any(), anyInt(), any(), anyBoolean(), anyBoolean())).thenThrow(new IllegalStateException("down"));
         mvc.perform(get("/api/search").param("q", "mug")).andExpect(status().isBadGateway());
     }
 
     @Test
     void brandFilterReachesTheServiceAndSkipsNdcg() throws Exception {
-        when(service.search(anyString(), any(), anyInt(), eq(new Filters("Acme", null, List.of())), anyBoolean()))
+        when(service.search(anyString(), any(), anyInt(), eq(new Filters("Acme", null, List.of())), anyBoolean(), anyBoolean()))
                 .thenReturn(new SearchResult("mug", "bm25", 3, List.of()));
         mvc.perform(get("/api/search").param("q", "mug").param("method", "bm25").param("brand", "Acme"))
                 .andExpect(status().isOk());
@@ -100,5 +100,27 @@ class SearchControllerTest {
         mvc.perform(get("/api/answer").param("q", "mug"))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("Ollama")));
+    }
+
+    @Test
+    void explainIsPassedThrough() throws Exception {
+        when(service.search(anyString(), any(), anyInt(), any(), anyBoolean(), eq(true))).thenReturn(new SearchResult(
+                "mug", "bm25", 3, List.of(new SearchResult.Hit(1, "B1", 2.0, "Mug", "", "", null, null,
+                        new SearchResult.Scores(2.0, 0.8, null, null)))));
+        mvc.perform(get("/api/search").param("q", "mug").param("method", "bm25").param("explain", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hits[0].scores.vector").value(0.8))
+                .andExpect(jsonPath("$.hits[0].scores.fused").doesNotExist());
+    }
+
+    @Test
+    void streamedAnswerReportsBadInputAsAnErrorEvent() throws Exception {
+        var async = mvc.perform(get("/api/answer/stream").param("q", "mug").param("method", "magic"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.request().asyncStarted())
+                .andReturn();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch(async))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string(org.hamcrest.Matchers.containsString("event:error")));
     }
 }

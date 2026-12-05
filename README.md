@@ -99,18 +99,22 @@ Test set: 1,000 queries, every query searching all 85,369 products; unjudged res
 
 - **The best method beats BM25 by +13.4% NDCG@10** (0.5062 vs 0.4462) and MRR@10 by +0.067.
 - **Hybrid beats the best single method by +0.037 NDCG@10 (+8%)**, and wins on every query type: short, long, with numbers, naming a brand, with negations.
-- **The fine-tuned reranker beats the off-the-shelf one by +0.0057 NDCG@10 and +0.0115 MRR@10**, and wins or ties on every query type (with a number: 0.525 → 0.546). It fixes `phone 11pro max`: the off-the-shelf model put phone cases first (live NDCG@10 0.67 → 0.48); the fine-tuned one puts three iPhone 11 Pro Max at ranks 1-3 (about 0.92). It was trained on the 3,000 **train** queries only; depth 10 was chosen on dev.
+- **The fine-tuned reranker beats the off-the-shelf one by +0.0057 NDCG@10 and +0.0115 MRR@10**, and wins or ties on every query type (with a number: 0.525 → 0.546). It fixes `phone 11pro max`: the off-the-shelf model put phone cases first (live NDCG@10 0.67 → 0.48); the fine-tuned one puts three iPhone 11 Pro Max at ranks 1-3 (0.93). It was trained on the 3,000 **train** queries only; depth 10 was chosen on dev.
 - **Reranking deeper got worse** after fine-tuning (dev: 10 → 0.5171, 20 → 0.5141, 50 → 0.4905, 100 → 0.4787). Training only saw labelled products, never the unlabelled ones from deep in the list, so it was not taught to push those down. Training with hard negatives is the next step.
 - **LLM query understanding lost** (negation queries 0.395 → 0.336, all queries 0.4906 → 0.4859). Products that lack something say so in their own title (`planter without drainage hole`), so excluding titles that contain the phrase removes exactly the right products. Kept as a measured method, off by default.
 - Latency is per query on a laptop, excluding query embedding (4.16 ms per query, batched).
 
 Per query type, the disagreement examples and the dev sweeps: [evals/RESULTS.md](evals/RESULTS.md).
 
-| Fine-tuned rerank + "Compare the top 3" | Brand filter | LLM understanding (experiment) |
+| Rank movement + "Why #1?" | Streamed "Compare the top 3" | Dark mode |
 |---|---|---|
-| ![phone 11pro max: three iPhone 11 Pro Max first, and a grounded LLM comparison citing them](docs/images/search-answer.png) | ![running shoes filtered to Nike; filtered results are not scored](docs/images/search-filter.png) | ![multitool without knife: what the LLM searched and excluded](docs/images/search-understand.png) |
+| ![phone 11pro max: NDCG ring, label strip, rank movement against hybrid, and the per-step scores of the top result](docs/images/search-why.png) | ![phone 11pro max: a grounded LLM comparison citing the top 3](docs/images/search-answer.png) | ![girly girl shirts in dark mode](docs/images/search-dark.png) |
 
-The answer is from a local LLM, grounded only on the top 3 products, and **not evaluated**. More in the [web UI walkthrough](docs/CONSOLE.md).
+| Brand filter | LLM understanding (experiment) |
+|---|---|
+| ![running shoes filtered to Nike; filtered results are not scored](docs/images/search-filter.png) | ![multitool without knife: what the LLM searched and excluded](docs/images/search-understand.png) |
+
+Each result shows how far it moved against plain hybrid (animated when you switch method), and a click shows its score at each step: BM25, vector, hybrid blend, rerank. The answer streams in from a local LLM, grounded only on the top 3 products, and is **not evaluated**. More in the [web UI walkthrough](docs/CONSOLE.md).
 
 ## Evals in CI
 
@@ -153,6 +157,8 @@ Open **http://localhost:8080** and click a labelled query (or **🎲 random test
 ```bash
 curl "http://127.0.0.1:8080/api/search?q=insulated+water+bottle&method=hybrid-minmax-rerank-esci&size=5"
 curl "http://127.0.0.1:8080/api/answer?q=insulated+water+bottle"   # needs Ollama
+curl -N "http://127.0.0.1:8080/api/answer/stream?q=insulated+water+bottle"   # same, streamed (SSE)
+curl "http://127.0.0.1:8080/api/search?q=phone+11pro+max&method=hybrid-minmax-rerank-esci&explain=true"   # per-step scores
 ```
 
 ```json

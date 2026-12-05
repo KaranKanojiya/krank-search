@@ -48,7 +48,7 @@ git clone https://github.com/KaranKanojiya/krank-search.git
 cd krank-search
 make setup     # python/.venv with the krank package and dev tools
 make test      # 59 Python unit tests, no OpenSearch or data needed
-make api-test  # 22 Java unit tests
+make api-test  # 26 Java unit tests
 make web       # build the UI into web/dist
 ```
 

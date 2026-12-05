@@ -43,4 +43,14 @@ class AnswerServiceTest {
         assertThat(j.random("test", new Random(1)).orElseThrow().query()).isEqualTo("phone 11pro max");
         assertThat(j.random("nope", new Random(1))).isEmpty();
     }
+
+    @Test
+    void streamErrorsGetAnHonestMessage() {
+        assertThat(AnswerService.errorMessage(new IllegalArgumentException("query must be 1-300 characters")))
+                .isEqualTo("query must be 1-300 characters");
+        assertThat(AnswerService.errorMessage(new AnswerService.LlmUnavailableException(new RuntimeException())))
+                .contains("Ollama");
+        assertThat(AnswerService.errorMessage(new org.springframework.web.client.ResourceAccessException("x")))
+                .contains("search backend");
+    }
 }

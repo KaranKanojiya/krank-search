@@ -10,6 +10,8 @@ const WAIT = 60_000;
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, defaultViewport: { width: 1280, height: 860, deviceScaleFactor: 1.5 } });
 const page = await browser.newPage();
+// Light theme for the docs regardless of the machine's setting; search-dark shows the dark one.
+await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
 
 const shot = async (name, fullPage = false) => {
   await new Promise((r) => setTimeout(r, 400));
@@ -25,15 +27,25 @@ try {
   await page.waitForSelector(".hits", { timeout: WAIT });
   await shot("search-results");
 
-  // "Compare the top 3": needs Ollama with the LLM pulled.
-  await page.click(".card-head button");
-  await page.waitForSelector(".answer .answer-text, .answer .banner", { timeout: 120_000 });
+  // "Why #1?": per-step scores for the first result.
+  await page.click(".hits .hit");
+  await page.waitForSelector(".why");
+  await shot("search-why");
+  await page.click(".hits .hit");
+
+  // "Compare the top 3", streamed: needs Ollama with the LLM pulled.
+  await page.click(".answer-head button");
+  await page.waitForSelector(".answer p.muted, .answer .banner", { timeout: 120_000 });
   await shot("search-answer");
 
+  await page.goto(`${BASE}/?tab=search&theme=dark&q=${encodeURIComponent("girly girl shirts")}&method=hybrid-minmax-rerank-esci`, { waitUntil: "networkidle0" });
+  await page.waitForSelector(".hits", { timeout: WAIT });
+  await shot("search-dark");
+
   await page.goto(`${BASE}/?tab=search&q=${encodeURIComponent("running shoes")}&method=hybrid-minmax-rerank-esci`, { waitUntil: "networkidle0" });
-  await page.waitForSelector(".facet-row", { timeout: WAIT });
-  await page.evaluate(() => [...document.querySelectorAll(".facet-row button")].find((b) => b.textContent === "Nike")?.click());
-  await page.waitForSelector(".facet-row button.active", { timeout: WAIT });
+  await page.waitForSelector(".side .chips", { timeout: WAIT });
+  await page.evaluate(() => [...document.querySelectorAll(".side .chips button")].find((b) => b.textContent === "Nike")?.click());
+  await page.waitForSelector(".side button.active", { timeout: WAIT });
   await page.waitForNetworkIdle();
   await shot("search-filter");
 

@@ -80,6 +80,19 @@ public final class QueryBuilder {
         return body;
     }
 
+    /** Scores of the given products alone: a BM25 query (or kNN search) restricted to their ids. */
+    static Map<String, Object> scoreBody(String text, float[] vector, List<String> ids) {
+        Map<String, Object> ids_ = Map.of("ids", Map.of("values", ids));
+        Map<String, Object> query = vector == null
+                ? Map.of("bool", Map.of("must", List.of(bm25(text)), "filter", List.of(ids_)))
+                : Map.of("knn", Map.of("embedding", Map.of("vector", vector, "k", ids.size(), "filter", ids_)));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("size", ids.size());
+        body.put("_source", false);
+        body.put("query", query);
+        return body;
+    }
+
     public static String pipelineName(double bm25Weight) {
         return "krank-minmax-%03d".formatted(Math.round(bm25Weight * 100));
     }

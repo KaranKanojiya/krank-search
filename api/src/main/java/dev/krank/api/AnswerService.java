@@ -5,6 +5,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.http.codec.ServerSentEvent;
+import reactor.core.publisher.Flux;
 import org.springframework.stereotype.Service;
 
 /**
@@ -44,7 +46,7 @@ public class AnswerService {
 
     public Answer compare(String query, SearchMethod method, Filters filters) {
         long start = System.nanoTime();
-        SearchResult result = search.search(query, method, PRODUCTS, filters, true);
+        SearchResult result = search.search(query, method, PRODUCTS, filters, true, false);
         if (result.hits().isEmpty()) {
             return new Answer(result.query(), method.id(), "No products matched, so there is nothing to compare.",
                     List.of(), 0);
@@ -59,6 +61,46 @@ public class AnswerService {
                 h.score(), h.title(), h.brand(), h.color())).toList();
         return new Answer(result.query(), method.id(), clean(text, result.hits().size()), products,
                 (System.nanoTime() - start) / 1_000_000);
+    }
+
+    /**
+     * The same answer, streamed: a `products` event (method and top 3), `token` events as the model writes, then
+     * `done` with the cleaned answer (which replaces the streamed text), or a single `error` event.
+     */
+    public Flux<ServerSentEvent<Object>> stream(String query, SearchMethod method, Filters filters) {
+        return Flux.defer(() -> {
+            long start = System.nanoTime();
+            SearchResult result = search.search(query, method, PRODUCTS, filters, true, false);
+            List<SearchResult.Hit> products = result.hits().stream().map(h -> new SearchResult.Hit(h.rank(),
+                    h.productId(), h.score(), h.title(), h.brand(), h.color())).toList();
+            ServerSentEvent<Object> head = event("products", java.util.Map.of("method", method.id(), "products", products));
+            if (products.isEmpty()) {
+                return Flux.just(head, event("done", java.util.Map.of("answer",
+                        "No products matched, so there is nothing to compare.", "tookMs", 0)));
+            }
+            StringBuilder text = new StringBuilder();
+            Flux<ServerSentEvent<Object>> tokens = chat.prompt().system(SYSTEM)
+                    .user(prompt(result.query(), result.hits())).stream().content()
+                    .onErrorMap(LlmUnavailableException::new)
+                    .doOnNext(text::append)
+                    // JSON-wrapped: SSE clients strip the space after "data:", which would glue words together.
+                    .map(t -> event("token", java.util.Map.of("t", t)));
+            return Flux.concat(Flux.just(head), tokens, Flux.defer(() -> Flux.just(event("done", java.util.Map.of(
+                    "answer", clean(text.toString(), products.size()),
+                    "tookMs", (System.nanoTime() - start) / 1_000_000)))));
+        }).onErrorResume(e -> Flux.just(event("error", java.util.Map.of("error", errorMessage(e)))));
+    }
+
+    static String errorMessage(Throwable e) {
+        if (e instanceof IllegalArgumentException) {
+            return e.getMessage();
+        }
+        return e instanceof LlmUnavailableException || e instanceof IllegalStateException && "the LLM returned no answer".equals(e.getMessage())
+                ? SearchController.LLM_DOWN : "search backend unavailable (is OpenSearch up and `make serve` running?)";
+    }
+
+    private static ServerSentEvent<Object> event(String name, Object data) {
+        return ServerSentEvent.builder(data).event(name).build();
     }
 
     static String prompt(String query, List<SearchResult.Hit> hits) {
