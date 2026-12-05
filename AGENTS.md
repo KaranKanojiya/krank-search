@@ -13,7 +13,7 @@ Humans' docs: `docs/` (CONCEPTS, SETUP, CONSOLE (web UI walkthrough), ARCHITECTU
 | Part | Where | Role |
 |---|---|---|
 | Python package `krank` | `python/src/krank/` | subset builder, indexing, search methods, evaluation, reports, CLI |
-| Java API `krank-api` | `api/` (Spring Boot 3.5, Spring AI 1.1 MCP server), port **8080** (127.0.0.1) | `GET /api/search` (with ESCI labels and per-query NDCG@10 for labelled queries, `Judgements.java`), `GET /api/methods`, `/api/queries`, `/api/evals`, MCP tool `search_products` at `/mcp` (Streamable HTTP); serves the UI from `web/dist` |
+| Java API `krank-api` | `api/` (Spring Boot 3.5, Spring AI 1.1 MCP server), port **8080** (127.0.0.1) | `GET /api/search` (with ESCI labels and per-query NDCG@10 for labelled queries, `Judgements.java`), `GET /api/evals`, MCP tool `search_products` at `/mcp` (Streamable HTTP); serves the UI from `web/dist` |
 | Web UI | `web/` (React + TypeScript, Vite) | Search, Compare (methods side by side), Evals, About; `make web` builds it, `npm run dev` proxies to :8080 |
 | Model server | `python/src/krank/serve.py`, port **8001** (127.0.0.1) | query embeddings and cross-encoder scores for the Java API |
 | OpenSearch 3.10 | `infra/docker-compose.yml`, port **9200** (127.0.0.1 only, security plugin off) | BM25, k-NN plugin (HNSW, Lucene engine), neural-search (hybrid query, search pipelines) |
