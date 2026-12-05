@@ -1,0 +1,33 @@
+server:
+  address: 127.0.0.1
+  port: 8080
+
+krank:
+  opensearch-url: ${KR_OPENSEARCH_URL:http://localhost:9200}
+  index: ${KR_INDEX:products}
+  model-url: ${KR_MODEL_URL:http://127.0.0.1:8001}
+  # Chosen on the dev split (make tune, make tune-rerank); never on test.
+  bm25-weight: 0.5
+  rerank-depth: 10
+  # Repository root: labels (data/subset), eval results (evals/) and the built UI (web/dist).
+  # `make api` runs from api/, so the default is its parent.
+  repo-dir: ${KR_REPO_DIR:..}
+
+spring:
+  web:
+    resources:
+      static-locations: file:${krank.repo-dir}/web/dist/
+  ai:
+    mcp:
+      server:
+        name: krank-search
+        version: 0.1.0
+        type: SYNC
+        protocol: STREAMABLE
+        instructions: "Product search over 85k Amazon products (ESCI). Use search_products to find items for a shopping query."
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

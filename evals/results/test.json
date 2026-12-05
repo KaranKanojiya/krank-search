@@ -1,0 +1,185 @@
+{
+  "split": "test",
+  "queries": 1000,
+  "created": "2026-12-05 11:29 UTC",
+  "code_fingerprint": "5ce0ddbbbafd764b",
+  "embedding_ms_per_query_batched": 3.57,
+  "methods": {
+    "bm25-title": {
+      "ndcg@10": 0.4308,
+      "mrr@10": 0.5757,
+      "recall@100": 0.6941,
+      "judged@10": 0.521,
+      "p50_ms": 5.1,
+      "p95_ms": 6.4,
+      "ndcg@10_by_tag": {
+        "has a number": 0.45,
+        "long (6+ words)": 0.4543,
+        "medium (3-5 words)": 0.4494,
+        "names a brand": 0.5621,
+        "negation": 0.3707,
+        "short (1-2 words)": 0.3456
+      }
+    },
+    "bm25-best-fields": {
+      "ndcg@10": 0.4366,
+      "mrr@10": 0.5839,
+      "recall@100": 0.7141,
+      "judged@10": 0.528,
+      "p50_ms": 5.7,
+      "p95_ms": 8.1,
+      "ndcg@10_by_tag": {
+        "has a number": 0.4598,
+        "long (6+ words)": 0.4579,
+        "medium (3-5 words)": 0.4536,
+        "names a brand": 0.5788,
+        "negation": 0.3755,
+        "short (1-2 words)": 0.3584
+      }
+    },
+    "bm25": {
+      "ndcg@10": 0.4462,
+      "mrr@10": 0.5944,
+      "recall@100": 0.7314,
+      "judged@10": 0.5345,
+      "p50_ms": 5.5,
+      "p95_ms": 6.8,
+      "ndcg@10_by_tag": {
+        "has a number": 0.4696,
+        "long (6+ words)": 0.4626,
+        "medium (3-5 words)": 0.4651,
+        "names a brand": 0.5871,
+        "negation": 0.3742,
+        "short (1-2 words)": 0.3653
+      }
+    },
+    "vector": {
+      "ndcg@10": 0.4535,
+      "mrr@10": 0.588,
+      "recall@100": 0.7416,
+      "judged@10": 0.5342,
+      "p50_ms": 6.5,
+      "p95_ms": 7.6,
+      "ndcg@10_by_tag": {
+        "has a number": 0.4617,
+        "long (6+ words)": 0.4531,
+        "medium (3-5 words)": 0.4828,
+        "names a brand": 0.5952,
+        "negation": 0.3856,
+        "short (1-2 words)": 0.3497
+      }
+    },
+    "hybrid-rrf": {
+      "ndcg@10": 0.4778,
+      "mrr@10": 0.6142,
+      "recall@100": 0.7908,
+      "judged@10": 0.5684,
+      "p50_ms": 9.9,
+      "p95_ms": 12.0,
+      "ndcg@10_by_tag": {
+        "has a number": 0.4864,
+        "long (6+ words)": 0.4728,
+        "medium (3-5 words)": 0.5048,
+        "names a brand": 0.6078,
+        "negation": 0.3848,
+        "short (1-2 words)": 0.3866
+      }
+    },
+    "hybrid-minmax": {
+      "ndcg@10": 0.4906,
+      "mrr@10": 0.6284,
+      "recall@100": 0.788,
+      "judged@10": 0.5774,
+      "p50_ms": 9.9,
+      "p95_ms": 12.0,
+      "ndcg@10_by_tag": {
+        "has a number": 0.504,
+        "long (6+ words)": 0.4825,
+        "medium (3-5 words)": 0.5206,
+        "names a brand": 0.6295,
+        "negation": 0.3947,
+        "short (1-2 words)": 0.391
+      }
+    },
+    "hybrid-minmax-rerank": {
+      "ndcg@10": 0.5005,
+      "mrr@10": 0.6503,
+      "recall@100": 0.788,
+      "judged@10": 0.5774,
+      "p50_ms": 72.6,
+      "p95_ms": 92.2,
+      "ndcg@10_by_tag": {
+        "has a number": 0.525,
+        "long (6+ words)": 0.4927,
+        "medium (3-5 words)": 0.5297,
+        "names a brand": 0.6337,
+        "negation": 0.4199,
+        "short (1-2 words)": 0.4037
+      }
+    }
+  },
+  "tag_counts": {
+    "has a number": 208,
+    "long (6+ words)": 154,
+    "medium (3-5 words)": 660,
+    "names a brand": 162,
+    "negation": 80,
+    "short (1-2 words)": 186
+  },
+  "examples": {
+    "bm25_wins": [
+      {
+        "query": "baldi's",
+        "bm25": 0.941,
+        "vector": 0.0
+      },
+      {
+        "query": "kingwork",
+        "bm25": 0.928,
+        "vector": 0.0
+      },
+      {
+        "query": "bronze and pottery",
+        "bm25": 0.877,
+        "vector": 0.0
+      },
+      {
+        "query": "toxozers",
+        "bm25": 0.877,
+        "vector": 0.0
+      },
+      {
+        "query": "rechargeable vrla 12v 5ah 20 hour",
+        "bm25": 0.896,
+        "vector": 0.026
+      }
+    ],
+    "vector_wins": [
+      {
+        "query": "26 toner",
+        "bm25": 0.0,
+        "vector": 1.0
+      },
+      {
+        "query": "the natural dvd",
+        "bm25": 0.0,
+        "vector": 0.997
+      },
+      {
+        "query": "phone 11pro max",
+        "bm25": 0.008,
+        "vector": 0.926
+      },
+      {
+        "query": "girly girl shirts",
+        "bm25": 0.022,
+        "vector": 0.846
+      },
+      {
+        "query": "billiards baskets",
+        "bm25": 0.048,
+        "vector": 0.869
+      }
+    ]
+  }
+}

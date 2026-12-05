@@ -1,0 +1,25 @@
+name: krank-search
+
+services:
+  opensearch:
+    # Single local node: BM25 (default similarity), k-NN plugin (HNSW) and neural-search (hybrid query, search pipelines)
+    image: opensearchproject/opensearch:3.10.1
+    environment:
+      discovery.type: single-node
+      bootstrap.memory_lock: "false"
+      OPENSEARCH_JAVA_OPTS: -Xms1g -Xmx1g
+      # Local demo only: the port is bound to 127.0.0.1 and holds public data, so the security plugin is off
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - osdata:/usr/share/opensearch/data
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=2s >/dev/null"]
+      interval: 5s
+      retries: 30
+
+volumes:
+  osdata:

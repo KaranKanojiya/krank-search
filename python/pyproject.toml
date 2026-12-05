@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "krank"
+version = "0.1.0"
+description = "KRank Search: hybrid product search (BM25, HNSW vectors, learning-to-rank) measured on the ESCI relevance labels"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+    "opensearch-py>=2.8",
+    "pyarrow>=17",
+    "numpy>=1.26",
+    "fastembed>=0.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+krank = "krank.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

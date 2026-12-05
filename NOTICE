@@ -1,0 +1,13 @@
+KRank Search
+Copyright (c) 2026 Karan Kanojiya. Code licensed under the MIT License (see LICENSE).
+
+This project uses the Shopping Queries Dataset (ESCI):
+  https://github.com/amazon-science/esci-data
+  Copyright Amazon.com, Inc. or its affiliates. Licensed under the Apache License, Version 2.0.
+  Paper: Reddy et al., "Shopping Queries Dataset: A Large-Scale ESCI Benchmark for Improving
+  Product Search", 2022. https://arxiv.org/abs/2206.06588
+
+The dataset is not included in this repository. `make data` downloads the original files into
+data/raw/, and `make subset` derives a smaller subset from them (US English, small version;
+sampled queries; HTML stripped from product text; descriptions shortened). Product titles,
+brands and descriptions remain the content of their respective owners.
