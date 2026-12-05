@@ -34,7 +34,7 @@ flowchart LR
 | Fine-tuned reranker | ONNX + tokenizer in `models/reranker-esci/` (git-ignored, ~91 MB) | | made by `make train-rerank`; loaded by the CLI and the model server when present |
 | Ollama (optional) | `qwen3:4b-instruct`, local | 11434 (127.0.0.1) | query understanding (model server, CLI) and "Compare the top 3" answers (API, Spring AI `ChatClient`) |
 | Search API | Java 21, Spring Boot 3.5, Spring AI 1.1 MCP server and Ollama chat | 8080 (127.0.0.1) | REST, MCP (Streamable HTTP), grounded answers, serves the UI and eval results |
-| Web UI | React 19, TypeScript, Vite | served by the API | search (filters, random query, autocomplete, compare the top 3), compare, evals |
+| Web UI | React 19, TypeScript, Vite | served by the API | home (measured stats, method pipeline, grouped labelled queries, particle background), search (method buttons, filters, random query, autocomplete, rank movement, "Why #N?" per-step scores, streamed "compare the top 3"), compare, evals, dark mode |
 
 ## Data
 
@@ -189,7 +189,7 @@ python/src/krank/
   serve.py       model server for the API
   cli.py         `krank` command
 api/src/main/java/dev/krank/api/   Spring Boot API (see the table above)
-web/src/                           App, Search (filters, random, suggest, answer), Compare, Evals, Results, About, api.ts
+web/src/                           App (tabs, theme), Search (filters, random, suggest, streamed answer), Home (stats, pipeline, Try groups), Background (particle canvas), Results (hits, rank movement, Why panel), Compare, Evals, About, api.ts
 ```
 
 ## Design decisions

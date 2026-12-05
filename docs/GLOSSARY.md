@@ -138,7 +138,6 @@ Every term used in KRank Search, explained for someone new to search, with an ex
 : An open file format for trained models, run by a small, fast runtime. Both rerankers and the embedding model run as ONNX through fastembed, so the model server needs no PyTorch; only training does.
 
 **Learning to rank (LTR)** (not built yet)
-**Learning to rank (LTR)** (not built yet)
 : Training a model to order results from examples of good and bad results, using features such as BM25 score, vector score and brand match.
 
 **LambdaMART**
@@ -212,6 +211,12 @@ Every term used in KRank Search, explained for someone new to search, with an ex
 
 **Streamable HTTP**
 : The current MCP transport: JSON-RPC messages over plain HTTP POST, with optional server-sent events for streaming.
+
+**Server-Sent Events (SSE)**
+: A one-way stream from server to browser over a normal HTTP response. `/api/answer/stream` sends the LLM's words as they are written, so the "Compare the top 3" answer appears word by word.
+
+**Per-step scores (explain)**
+: `/api/search?explain=true` adds each result's score at every step: BM25, vector similarity, hybrid blend and reranker. The UI shows them as "Why #N?".
 
 **Eval gate**
 : A CI check that blocks a change if measured quality dropped. KRank's gate fails when the committed results are older than the ranking code (a fingerprint mismatch) or when any method's NDCG@10 falls below `evals/baseline.json`.
