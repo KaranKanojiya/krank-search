@@ -28,7 +28,12 @@ export default function Background({ active }: { active: boolean }) {
       x: rnd(0, w), y: rnd(0, h), vx: rnd(-0.18, 0.18) * dpr, vy: rnd(-0.18, 0.18) * dpr,
       word: i < WORDS.length ? WORDS[i] : null,
     }));
-    const onMove = (e: PointerEvent) => { mouse.x = e.clientX * dpr; mouse.y = e.clientY * dpr; };
+    // No links over the search bar, cards or buttons: they would cross what you are reading.
+    const onMove = (e: PointerEvent) => {
+      const busy = e.target instanceof Element && e.target.closest(".hero, .card, button, a, input, .pipe, .home-intro h1, .stats");
+      mouse.x = busy ? -1e4 : e.clientX * dpr;
+      mouse.y = busy ? -1e4 : e.clientY * dpr;
+    };
     const onLeave = () => { mouse.x = mouse.y = -1e4; };
 
     const draw = () => {

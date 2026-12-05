@@ -19,13 +19,38 @@ const shot = async (name, fullPage = false) => {
   console.log(`docs/images/${name}.png`);
 };
 
+// README hero shots: numbered boxes and labels drawn over the live page.
+const annotate = (notes) => page.evaluate((notes) => {
+  for (const [i, { sel, label, side = "top", align = "left", pad = 6, fit = false }] of notes.entries()) {
+    const el = document.querySelector(sel);
+    if (!el) continue;
+    // fit: box only the children (for wide flex rows with centred content)
+    const rects = fit ? [...el.children].map((c) => c.getBoundingClientRect()) : [el.getBoundingClientRect()];
+    const left = Math.min(...rects.map((x) => x.left)), top = Math.min(...rects.map((x) => x.top));
+    const r = { left, top, width: Math.max(...rects.map((x) => x.right)) - left, height: Math.max(...rects.map((x) => x.bottom)) - top };
+    const box = Object.assign(document.createElement("div"), { className: "annot" });
+    Object.assign(box.style, { position: "fixed", left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + 2 * pad}px`,
+      height: `${r.height + 2 * pad}px`, border: "2px solid #ffcf4a", borderRadius: "12px", zIndex: 9999, pointerEvents: "none",
+      boxShadow: "0 0 0 4px rgba(255, 207, 74, 0.18)" });
+    const tag = document.createElement("div");
+    tag.innerHTML = `<b style="display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#111;color:#ffcf4a;margin-right:6px;font-size:11px">${i + 1}</b>${label}`;
+    const at = side === "inside" ? { top: "8px", right: "10px" }
+      : { [side === "top" ? "bottom" : "top"]: "calc(100% + 6px)", [align]: "-2px" };
+    Object.assign(tag.style, { position: "absolute", ...at, whiteSpace: "nowrap",
+      background: "#ffcf4a", color: "#111", font: "600 12px -apple-system, BlinkMacSystemFont, sans-serif", padding: "4px 9px 4px 5px",
+      borderRadius: "8px", boxShadow: "0 4px 14px rgba(0,0,0,.35)" });
+    box.appendChild(tag);
+    document.body.appendChild(box);
+  }
+}, notes);
+
 try {
   await page.goto(`${BASE}/`, { waitUntil: "networkidle0" });
-  await page.mouse.move(900, 560); // lights up the nearest dots in the background
+  await page.mouse.move(200, 600); // lights up the nearest dots in the background
   await new Promise((r) => setTimeout(r, 1200));
   await shot("search-start");
   await page.goto(`${BASE}/?theme=dark`, { waitUntil: "networkidle0" });
-  await page.mouse.move(900, 560);
+  await page.mouse.move(200, 600);
   await new Promise((r) => setTimeout(r, 1200));
   await shot("home-dark");
 
@@ -47,6 +72,33 @@ try {
   await page.goto(`${BASE}/?tab=search&theme=dark&q=${encodeURIComponent("girly girl shirts")}&method=hybrid-minmax-rerank-esci`, { waitUntil: "networkidle0" });
   await page.waitForSelector(".hits", { timeout: WAIT });
   await shot("search-dark");
+
+  await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1.5 });
+  await page.goto(`${BASE}/?theme=dark`, { waitUntil: "networkidle0" });
+  await page.mouse.move(160, 640);
+  await new Promise((r) => setTimeout(r, 1200));
+  await annotate([
+    { sel: ".stats", label: "Measured on 1,000 labelled test queries (NDCG@10)", fit: true, pad: 12 },
+    { sel: ".segmented", label: "6 search methods: BM25 · Vector · Hybrid · + Rerank · + Fine-tuned rerank · LLM (experiment)", side: "bottom" },
+    { sel: ".pipe", label: "How a query is ranked: BM25 + vector → min-max blend → cross-encoder rerank → top 10", side: "bottom" },
+  ]);
+  await shot("readme-home");
+
+  await page.goto(`${BASE}/?tab=search&theme=dark&q=${encodeURIComponent("phone 11pro max")}&method=hybrid-minmax-rerank-esci`, { waitUntil: "networkidle0" });
+  await page.waitForSelector(".hits", { timeout: WAIT });
+  await page.click(".hits .hit");
+  await page.waitForSelector(".why");
+  await page.mouse.move(5, 5);
+  await new Promise((r) => setTimeout(r, 800));
+  await annotate([
+    { sel: ".side .score", label: "NDCG@10 vs human labels, and vs plain Hybrid" },
+    { sel: ".side .label-strip", label: "Human label of results 1-10", side: "bottom", pad: 4 },
+    { sel: ".answer", label: "Local LLM compares the top 3 (streamed)", align: "right" },
+    { sel: ".hits .hit .move", label: "Rank change vs Hybrid", side: "bottom", pad: 3 },
+    { sel: ".why", label: "Why #1? Score at each step: BM25 → vector → blend → rerank", side: "inside" },
+  ]);
+  await shot("readme-results");
+  await page.setViewport({ width: 1280, height: 860, deviceScaleFactor: 1.5 });
 
   await page.goto(`${BASE}/?tab=search&q=${encodeURIComponent("running shoes")}&method=hybrid-minmax-rerank-esci`, { waitUntil: "networkidle0" });
   await page.waitForSelector(".side .chips", { timeout: WAIT });

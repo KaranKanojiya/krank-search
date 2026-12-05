@@ -46,7 +46,11 @@
 |---|---|---|---|
 | [What it is](#what-it-is) · [Results](#results) | [Quick start](#quick-start) · [Requirements](#requirements) · [Setup guide](docs/SETUP.md) · [Web UI walkthrough](docs/CONSOLE.md) | [Evals in CI](#evals-in-ci) · [Full results](evals/RESULTS.md) | [Concepts](docs/CONCEPTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [All docs](#documentation) |
 
-![Comparing methods on one query, with the human labels](docs/images/compare.png)
+![Home page: measured results, the six search methods, and how a query is ranked (BM25 + vector, min-max blend, cross-encoder rerank, top 10)](docs/images/readme-home.png)
+
+![Results for phone 11pro max: NDCG@10 against human labels, the label of each result, rank change against Hybrid, a local LLM comparing the top 3, and the score of the top result at each step](docs/images/readme-results.png)
+
+<sub>Six search methods, from keyword matching to a reranker fine-tuned on shopping labels: a query runs BM25 (keywords) and vector search (meaning) in one OpenSearch request, the two lists are min-max normalised and blended 50/50, and a cross-encoder reorders the top 10. Every query with human labels gets its NDCG@10. Comparing methods side by side: [web UI walkthrough](docs/CONSOLE.md#comparing-methods).</sub>
 
 ## What it is
 
