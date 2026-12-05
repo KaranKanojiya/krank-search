@@ -25,6 +25,8 @@ The web UI is a React + TypeScript app served by the search API on **http://loca
 
 Type any shopping query (up to 300 characters) and press **Search**. While you type, the box suggests **labelled queries** that contain your words (from `/api/queries/suggest`), so you can pick one that will get a score. **🎲 random test query** picks one of the 1,000 labelled test queries.
 
+The catalogue is 85,369 Amazon products across many everyday categories (clothing and shoes, phone accessories, toys, home, electronics); see [what you can search](CONCEPTS.md#what-you-can-search) for brands and good queries to try.
+
 The method selector offers the methods the API serves:
 
 | Method | What it does | Typical latency |

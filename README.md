@@ -52,6 +52,8 @@
 
 KRank Search finds products in a catalogue of **85,369 real Amazon products** for **real shopping queries**, using keyword search, meaning-based (vector) search, a blend of both, and a reranker fine-tuned on shopping labels. Every method is scored on 1,000 test queries against **human relevance labels** from Amazon's Shopping Queries Dataset ([ESCI](https://github.com/amazon-science/esci-data), Apache-2.0).
 
+The catalogue spans about 33,000 brands (Nike, adidas, Apple, LEGO, Samsung…) across clothing, shoes, phone accessories, toys, home and electronics: see [what you can search](docs/CONCEPTS.md#what-you-can-search).
+
 It is built around the problems product search really has:
 
 | Problem | How KRank handles it |

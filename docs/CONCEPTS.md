@@ -40,6 +40,16 @@ And there is an **inspector** (the evaluation): for 1,000 real shopping question
 | Web UI | search with brand and colour filters, side-by-side comparison with the human labels, eval results, the top-3 answer | `web/` |
 | CI gate | refuses changes whose measured quality dropped, or that were not measured at all | `.github/workflows/ci.yml`, `python/src/krank/gate.py` |
 
+## What you can search
+
+The catalogue is **85,369 real Amazon (US) products**: every product that people labelled for the 4,500 shopping queries used here. It isn't one category; it is whatever those shoppers searched for.
+
+- **Brands:** about 33,300. The most common: Nike (491 products), adidas (371), Under Armour (300), Hanes (278), Amazon Essentials (263), Disney (256), Amazon Basics (213), Apple (196), LEGO (157), Samsung (153), Columbia (152), Crocs (135), Canon (117). About 4,600 products have no brand.
+- **Product types** (most frequent query words): phone cases and iPhone / Samsung accessories; clothing (shirts, dresses, pants, shorts, shoes); kids, baby and toys; costumes and Christmas items; home (wall, door, table, lights); cameras, watches, hair products, books, water bottles.
+- **Fields searched:** title, brand, colour, bullet points and description. ESCI has no price, rating, image or category, so neither does the index.
+- **Good queries to try:** `iphone 11 case`, `nike running shoes`, `lego star wars`, `kids halloween costume`, `insulated water bottle`. A niche query still returns the closest products, which may be loosely related.
+- **Scores:** any query works, but only the 4,500 labelled queries get an NDCG@10 score. Use **🎲 random test query** or the autocomplete to pick one.
+
 ## One search, end to end
 
 Query: **`girly girl shirts`**, method **Hybrid + fine-tuned rerank** (the default), in the web UI.
